@@ -99,8 +99,36 @@ def solve_grid(grid: Grid, algorithm: str = "mac", tracer=None, timeout=None, li
     tracer = tracer or Tracer(max_events=0)  # started here so `ms` includes building the model
     if algorithm == "dpll":
         return sat.solve(grid, tracer, timeout, limit, bool(global_alldiff))
+    if algorithm == "cdcl":
+        from .cdcl import solve_csp
+        return solve_csp(to_csp(grid, True), tracer, timeout, limit)
+    if algorithm == "nn":
+        return neural_result(grid, tracer)
     use_global = algorithm == "mac+" if global_alldiff is None else global_alldiff
-    return solve(to_csp(grid, use_global), algorithm, tracer, timeout, limit, rng)
+    csp = to_csp(grid, use_global)
+    if algorithm == "nmac":
+        from .neural import attach_prior
+        attach_prior(csp, grid)
+    return solve(csp, algorithm, tracer, timeout, limit, rng)
+
+
+def neural_result(grid: Grid, tracer) -> SolveResult:
+    """--algo nn: the network alone, one forward pass (support/neural.py says why not iterative).
+    Status "solved" only if its grid really satisfies every factor."""
+    from .neural import one_pass
+
+    cells, order = one_pass(grid)
+    passes = 1
+    for var in order:
+        tracer.assign(var, cells[var])
+    solution = dict(enumerate(cells))
+    csp = to_csp(grid)
+    ok = all(solution[v] == g for v, g in csp.given.items()) and csp.is_consistent(solution)
+    if ok:
+        tracer.solved()
+    tracer.checks = csp.checks
+    stats = {**tracer.stats(), "passes": passes}
+    return SolveResult("solved" if ok else "wrong", solution if ok else None, stats, tracer, [solution] if ok else [])
 
 
 def solution_string(solution: dict, size: int) -> str:

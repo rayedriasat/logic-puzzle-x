@@ -10,7 +10,7 @@ from support.trace import Tracer
 ROOT = Path(__file__).resolve().parents[2]
 LINES = (ROOT / "data" / "sudoku" / "famous.txt").read_text(encoding="utf-8").splitlines()
 FAMOUS = {line.split()[1]: line.split()[0] for line in LINES if line.strip() and not line.startswith("#")}
-ALL = [*ALGORITHMS, "dpll"]
+ALL = [a for a in ALGORITHMS if a != "nmac"] + ["dpll", "cdcl"]  # nmac/nn: test_neural.py
 EULER = FAMOUS["euler-96-grid-01"]
 INKALA = FAMOUS["inkala-2012"]
 TWO_FIVES_IN_A_ROW = "55" + "." * 79
