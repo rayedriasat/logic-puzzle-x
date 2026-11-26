@@ -17,9 +17,9 @@ from .generator import generate_sudoku
 from .sudoku import Grid, parse, solution_string, solve_grid
 from .trace import Tracer
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DATA_DIR = Path(__file__).parents[1] / "data" / "sudoku"
-ALGORITHMS = ("bt", "fc", "mrv", "lcv", "mac", "mac+", "dpll")
+ALGORITHMS = ("bt", "fc", "mrv", "lcv", "mac", "mac+", "dpll", "cdcl", "nmac", "nn")
 DIFFICULTIES = ("easy", "medium", "hard", "extreme")
 MAX_CHARS = 1024  # a 16x16 grid with spaces fits; anything longer is not a puzzle we can solve in time
 RACE_TIMEOUT = 4.0
@@ -44,7 +44,12 @@ def parse_puzzle(text: str) -> Grid:
 
 def run_solver(grid: Grid, algorithm: str, trace: bool, timeout: float) -> tuple:
     tracer = Tracer(max_events=100_000 if trace else 0)
-    result = solve_grid(grid, algorithm, tracer, timeout)
+    try:
+        result = solve_grid(grid, algorithm, tracer, timeout)
+    except ValueError as error:  # nmac / nn on a grid that is not 9x9
+        raise ApiError(str(error)) from error
+    except RuntimeError as error:  # nmac / nn without a trained network in data/models/
+        raise ApiError(str(error), 503) from error
     body = {
         "puzzle": {"type": "sudoku", "size": grid.size, "box": grid.box, "grid": str(grid)},
         "algorithm": algorithm,
@@ -155,7 +160,10 @@ def handle(method: str, url: str, body_json: str | None = None) -> str:
             _check(difficulty in DIFFICULTIES, f"unknown difficulty: {difficulty}")
             out = generate(size, difficulty, seed)
         else:
-            raise ApiError("Not Found", 404)
+            from .api_games import route as phase2  # games, neural, difficulty, Minesweeper, import
+            out = phase2(route[0], route[1], query, body)
+            if out is None:
+                raise ApiError("Not Found", 404)
         return json.dumps({"status": 200, "body": out})
     except ApiError as error:
         return json.dumps({"status": error.status, "body": {"detail": error.detail}})
