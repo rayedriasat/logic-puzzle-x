@@ -5,9 +5,15 @@
 fastapi==0.143.3
 uvicorn==0.54.0
 
-# Experiments and report figures
+# Experiments and report figures; numpy also runs the trained network (support/neural.py)
 numpy==2.5.4
 matplotlib==3.11.2
+
+# Snap & Solve screenshot import (support/imagein.py); also installed by matplotlib
+pillow==12.3.0
+
+# Not listed on purpose: PyTorch. Only support/train_gnn.py needs it, and it runs on Kaggle
+# (python -m support.kaggle_job). The app reads the exported weights in data/models/ with numpy.
 
 # Tests
 pytest==9.1.1
