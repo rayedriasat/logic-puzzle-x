@@ -8,6 +8,11 @@ An AI system that solves **Sudoku** and **Kakuro** as constraint satisfaction pr
 
 *CSE 440: Artificial Intelligence · North South University · Section 1 · Group 2*
 
+[![CI](https://github.com/rayedriasat/logic-puzzle-x/actions/workflows/ci.yml/badge.svg)](https://github.com/rayedriasat/logic-puzzle-x/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-local%20server-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![Pyodide](https://img.shields.io/badge/Pyodide-runs%20in%20the%20browser-654FF0?logo=webassembly&logoColor=white)](https://pyodide.org)
+
 ### 🌐 [Live website: rayedriasat.github.io/logic-puzzle-x](https://rayedriasat.github.io/logic-puzzle-x/)
 
 [![Watch the LogicPuzzleX demo on the website](others/demo_poster.jpg)](https://rayedriasat.github.io/logic-puzzle-x/)
