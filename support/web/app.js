@@ -1,14 +1,17 @@
 // App shell: tabs, the shared puzzle bar, theme and keyboard routing.
 import { get, store, toast, toPuzzle } from "./api.js";
+import { arcadeKeydown, initArcade, showArcade } from "./arcade.js";
 import { redrawBench, showBench } from "./bench.js";
 import { initGenerate } from "./generate.js";
+import { initMines, showMines } from "./mines.js";
+import { initNeural, showNeural } from "./neural.js";
 import { initPlay, keydown as playKeydown } from "./play.js";
 import { initRace } from "./race.js";
 import { explainKeydown, initSolve, runSolveNow, showExplain, solveKeydown } from "./solve.js";
 
 const $ = (id) => document.getElementById(id);
 const INKALA = "8..........36......7..9.2...5...7.......457.....1...3...1....68..85...1..9....4..";
-const NO_PUZZLE_BAR = new Set(["generate", "bench"]);
+const NO_PUZZLE_BAR = new Set(["generate", "bench", "arcade", "mines"]);
 let tab = "play";
 
 function openTab(name, run = false) {
@@ -18,6 +21,9 @@ function openTab(name, run = false) {
   $("puzzle-bar").hidden = NO_PUZZLE_BAR.has(name);
   if (name === "explain") showExplain();
   if (name === "bench") showBench();
+  if (name === "arcade") showArcade();
+  if (name === "neural") showNeural();
+  if (name === "mines") showMines();
   if (name === "solve" && run) runSolveNow();
 }
 
@@ -34,7 +40,7 @@ async function loadPreset(value) {
 function loadPasted() {
   try {
     store.setPuzzle(toPuzzle($("paste").value, "Pasted puzzle"));
-    openTab(tab === "race" || tab === "explain" ? tab : "play");
+    openTab(["race", "explain", "neural"].includes(tab) ? tab : "play");
   } catch (error) {
     toast(error.message);
   }
@@ -69,7 +75,7 @@ $("theme").addEventListener("click", () => setTheme(document.documentElement.dat
 
 document.addEventListener("keydown", (event) => {
   if (event.target.closest?.("input, select, textarea") || event.ctrlKey || event.metaKey || event.altKey) return;
-  const handler = { play: playKeydown, solve: solveKeydown, explain: explainKeydown }[tab];
+  const handler = { play: playKeydown, solve: solveKeydown, explain: explainKeydown, arcade: arcadeKeydown }[tab];
   if (handler?.(event)) event.preventDefault();
 });
 
@@ -80,6 +86,9 @@ initPlay((grid) => {
 initSolve();
 initRace();
 initGenerate(openTab);
+initArcade();
+initNeural();
+initMines();
 store.onPuzzle((puzzle) => { if (!puzzle.preset) $("preset").value = "custom"; });
 
 let saved = null;

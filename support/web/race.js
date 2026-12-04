@@ -4,7 +4,8 @@ import { Board } from "./board.js";
 import { Player, Replay } from "./replay.js";
 
 const $ = (id) => document.getElementById(id);
-const LABELS = { bt: "Naive", fc: "Forward checking", mrv: "MRV", lcv: "MRV + LCV", mac: "MAC", "mac+": "MAC+", dpll: "SAT (DPLL)" };
+const LABELS = { bt: "Naive", fc: "Forward checking", mrv: "MRV", lcv: "MRV + LCV", mac: "MAC", "mac+": "MAC+", dpll: "SAT (DPLL)",
+  cdcl: "SAT (CDCL)", nmac: "Neural MAC", nn: "Network only" };
 
 let player = null;
 
@@ -30,6 +31,7 @@ function finishNote({ status, stats, truncated }) {
     solved: `Finished in ${ms} ms${truncated ? "; replay capped at 100k events" : ""}`,
     timeout: `Stopped at the ${(stats.ms / 1000).toFixed(0)} s limit, unsolved`,
     unsat: `No solution (${ms} ms)`,
+    wrong: `The network's grid breaks a constraint (${ms} ms)`,
   }[status];
 }
 
