@@ -1,0 +1,6 @@
+model,features,train,test,spearman,mae
+clues,1,9600,2400,-0.002,1.456
+solver,5,9600,2400,0.635,1.095
+solver+rules,8,9600,2400,0.802,0.932
+neural,3,9600,2400,0.705,1.013
+all,10,9600,2400,0.864,0.791
