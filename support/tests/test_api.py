@@ -40,5 +40,6 @@ def test_site_build_has_everything_the_static_app_needs(tmp_path):
         assert (out / name).exists(), name
     assert '"pyodide"' in (out / "config.js").read_text()
     names = set(zipfile.ZipFile(out / "py.zip").namelist())
-    assert {"support/api.py", "support/solver.py", "data/sudoku/famous.txt"} <= names
+    assert {"support/api.py", "support/solver.py", "data/sudoku/famous.txt", "support/api_games.py",
+            "support/games/kakuro.py", "data/kakuro/puzzles.txt", "data/zebra/puzzles.txt"} <= names
     assert "support/server.py" not in names and "support/benchmark.py" not in names

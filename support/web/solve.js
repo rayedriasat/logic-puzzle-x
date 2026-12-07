@@ -80,7 +80,8 @@ function finish() {
 
 function summary(body) {
   const ms = body.stats.ms.toLocaleString(undefined, { maximumFractionDigits: 1 });
-  const status = { solved: `Solved in ${ms} ms`, unsat: `No solution (${ms} ms)`, timeout: `Gave up after ${ms} ms` }[body.status];
+  const status = { solved: `Solved in ${ms} ms`, unsat: `No solution (${ms} ms)`, timeout: `Gave up after ${ms} ms`,
+    wrong: `The network alone filled a grid that breaks a constraint (${ms} ms)` }[body.status];
   $("solve-summary").textContent = status + (body.truncated ? " · replay shows the first 100,000 events" : "");
   $("solve-summary").className = `verdict ${body.status === "solved" ? "good" : body.status === "unsat" ? "bad" : "idle"}`;
   $("stat-checks").textContent = body.stats.checks.toLocaleString();

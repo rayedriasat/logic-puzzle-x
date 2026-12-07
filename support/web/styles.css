@@ -370,3 +370,121 @@ th { color: var(--muted); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .marks i.gone { animation: none; opacity: 0; }
 }
+
+/* Phase 2: the generic game board (gameboard.js), Arcade, search tree, Neural and Minesweeper tabs. */
+.arcade-top { display: grid; gap: 0.6rem; max-width: 76rem; margin: 0 auto 1rem; }
+.arcade-pick { align-items: end; }
+.arcade-pick label:not(.grow) { min-width: 7rem; }
+textarea {
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: 500 0.78rem/1.45 var(--font-mono);
+  resize: vertical;
+}
+
+.gboard.grid {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  width: min(100%, calc(38rem * var(--cols) / var(--n)));
+  margin: 0 auto;
+  border: 2px solid var(--line-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.gcell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: calc(100cqw / var(--cols) * 0.46);
+  line-height: 1;
+  user-select: none;
+}
+.gcell[data-var] { cursor: pointer; }
+.gcell .val { display: grid; place-items: center; width: 100%; height: 100%; }
+.gcell.given { font-weight: 700; }
+.gcell.solver { color: var(--cyan); }
+.gcell.selected { background: var(--selected); }
+.gcell.hinted { box-shadow: inset 0 0 0 3px var(--violet); }
+.gcell.wrong { color: var(--rose); background: var(--rose-soft); }
+.gcell.wall-right { border-right: 2px solid var(--line-strong); }
+.gcell.wall-bottom { border-bottom: 2px solid var(--line-strong); }
+.gcell.block { background: color-mix(in srgb, var(--bg) 35%, #000); }
+:root[data-theme="light"] .gcell.block { background: #334155; color: #f8fafc; }
+.gcell.void { background: none; }
+.gcell.clue { background: linear-gradient(to top right, transparent calc(50% - 0.5px), var(--line-strong) 50%, transparent calc(50% + 0.5px)),
+  color-mix(in srgb, var(--bg) 35%, #000); font-size: calc(100cqw / var(--cols) * 0.26); }
+:root[data-theme="light"] .gcell.clue { background: linear-gradient(to top right, transparent calc(50% - 0.5px), #94a3b8 50%, transparent calc(50% + 0.5px)), #334155; }
+.gcell.clue i { position: absolute; font-style: normal; font-weight: 700; }
+.gcell.clue .right { top: 12%; right: 12%; }
+.gcell.clue .down { bottom: 12%; left: 12%; }
+.gcell .cage { position: absolute; top: 4%; left: 6%; font-size: calc(100cqw / var(--cols) * 0.2); font-style: normal; color: var(--muted); font-weight: 700; }
+.gcell .sign { position: absolute; font-style: normal; color: var(--violet); font-weight: 700; font-size: calc(100cqw / var(--cols) * 0.3); z-index: 1; }
+.gcell .sign.h { right: -0.32em; top: 50%; transform: translateY(-50%); }
+.gcell .sign.v { bottom: -0.55em; left: 50%; transform: translateX(-50%); }
+.gmarks { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; height: 100%; padding: 20% 8% 6%;
+  color: var(--muted); font-size: calc(100cqw / var(--cols) * 0.17); font-weight: 500; }
+.gmarks i { display: grid; place-items: center; font-style: normal; }
+.gboard.nonogram .gcell.filled { background: var(--text); }
+.gboard.nonogram .gcell.blank { color: var(--muted); }
+.gboard.nonogram .gcell.filled.solver { background: var(--cyan); }
+.gcell.clue-col, .gcell.clue-row, .gcell.corner { aspect-ratio: auto; border-color: var(--line); color: var(--muted);
+  font-size: calc(100cqw / var(--cols) * 0.24); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.gcell.clue-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 6% 0; }
+.gcell.clue-row { display: flex; justify-content: flex-end; align-items: center; gap: 0.3em; padding: 0 8%; }
+
+.gboard.matrix { overflow-x: auto; }
+.gboard.matrix table { margin: 0; font-size: 0.82rem; }
+.gboard.matrix th[scope="row"] { color: var(--text); font-family: var(--font-mono); font-weight: 500; text-align: left; }
+.gboard.matrix tr.group th { padding-top: 0.6rem; color: var(--violet); text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.08em; text-align: left; }
+.gboard.matrix td { text-align: center; cursor: pointer; border: 1px solid var(--line); font-family: var(--font-mono); }
+.gboard.matrix td.yes { color: var(--emerald); background: color-mix(in srgb, var(--emerald) 15%, transparent); font-weight: 700; }
+.gboard.matrix td.no { color: var(--muted); }
+.gboard.matrix td.yes.wrong { color: var(--rose); background: var(--rose-soft); }
+.gboard.matrix tr.selected th { color: var(--cyan); }
+
+.race-grid.two { grid-template-columns: repeat(2, 1fr); max-width: none; }
+
+.tree svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--log-bg); }
+.tree line { stroke: var(--line-strong); stroke-width: 0.5; }
+.tree line.t-solution { stroke: var(--emerald); stroke-width: 1.1; }
+.tree line.t-dead { stroke: var(--rose); stroke-opacity: 0.55; }
+.tree circle { fill: var(--muted); }
+.tree circle.t-solution { fill: var(--emerald); }
+.tree circle.t-dead { fill: var(--rose); }
+.tree .t-cursor { fill: none; stroke: var(--cyan); stroke-width: 1.4; }
+
+.mines {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  container-type: inline-size;
+}
+.mines button {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  font: 700 calc(100cqw / var(--cols) * 0.42) / 1 var(--font-mono);
+  cursor: pointer;
+}
+.mines button.hidden, .mines button.flag { background: color-mix(in srgb, var(--text) 18%, transparent); color: var(--text); }
+.mines button.hidden { font-size: calc(100cqw / var(--cols) * 0.3); font-weight: 600; }
+.mines button.open { background: var(--panel); cursor: default; box-shadow: inset 0 0 0 1px var(--line); }
+.mines button.flag { color: var(--rose); }
+.mines button.mine { background: var(--rose-soft); color: var(--rose); }
+.mines button.boom { background: var(--rose); color: var(--bg); }
+.mines .n1 { color: #3987e5; } .mines .n2 { color: #1baf7a; } .mines .n3 { color: var(--rose); }
+.mines .n4 { color: var(--violet); } .mines .n5, .mines .n6, .mines .n7, .mines .n8 { color: #c98500; }

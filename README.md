@@ -4,7 +4,7 @@
 
 **One constraint engine. Many puzzles. Watch it think.**
 
-An AI system that solves **Sudoku** and **Kakuro** as constraint satisfaction problems, using backtracking search, constraint propagation and propositional logic, and shows its reasoning live in the browser.
+An AI playground that solves **Sudoku, Kakuro, KenKen, Futoshiki, Nonograms and Zebra puzzles** with one constraint satisfaction engine, plays **Minesweeper** by probabilistic inference, and adds a **graph neural network** that guides the search. It shows its reasoning live in the browser.
 
 *CSE 440: Artificial Intelligence · North South University · Section 1 · Group 2*
 
@@ -21,20 +21,24 @@ An AI system that solves **Sudoku** and **Kakuro** as constraint satisfaction pr
 
 </div>
 
-> **Status: the Sudoku track is complete; Kakuro is next.** The roadmap is in [plan.md](plan.md).
+> **Status: both phases are complete.** Phase 1 built the Sudoku track; Phase 2 added five more games, clause learning, a neuro-symbolic solver, a difficulty model, a Minesweeper agent, smart hints and the Arcade. The roadmap is in [plan.md](plan.md) (§12–§19 for Phase 2).
 
 ## Highlights
 
-| Feature | What it does | Status |
-|---|---|---|
-| Play | Solve it yourself while the engine checks after every move that the board can still be finished, with reasoned hints | Done |
-| Watch it think | Animated replay of the search: candidates vanish as constraints propagate, cells flash on backtrack | Done |
-| Algorithm race | Naive backtracking vs forward checking vs MRV vs MAC on the same puzzle, side by side | Done |
-| One engine, many puzzles | Sudoku 4×4 to 16×16 and Kakuro, all modeled as factor graphs | Sudoku done; Kakuro planned (Phase 2) |
-| Logic track | Sudoku → CNF, solved with our DPLL; uniqueness proved by entailment | Done |
-| Explain mode | Every deduction in plain English ("r5c3 = 7: only place in box 4 for a 7") | Done |
-| Generator | New puzzles with exactly one solution, graded Easy → Extreme | Done (Sudoku) |
-| Benchmarks | Reproducible experiments behind every figure in our report | Done for Sudoku (E1–E5) |
+| Feature | What it does |
+|---|---|
+| One engine, six puzzle families | Sudoku (4×4 to 16×16), Kakuro, KenKen, Futoshiki, Nonogram and Zebra are all factor graphs; each game is a parser, a factor list and a board layout ([support/games/](support/games/)) |
+| Watch it think | Animated replay of any solver on any game, with a sentence for every step and a live **search tree** (path to the solution in green, dead ends in red) |
+| Algorithm race | Four algorithms on the same puzzle at the same event rate, for every game |
+| Clause learning | A CDCL SAT solver (watched literals, first-UIP learning, restarts) that reaches every game through one generic CNF encoding, and proves 16×16 Sudoku uniqueness that DPLL could not |
+| Neuro-symbolic Sudoku | A graph neural network trained on 1.5M puzzles passes messages between each cell and its 20 peers; MAC uses its beliefs as the value order (`nmac`) and stays exact |
+| Learned difficulty | Ridge models over clue count, solver effort, deduction rules and the network's uncertainty, compared on held-out puzzles |
+| Minesweeper agent | Exact mine probabilities from the frontier's factor graph; the probabilistic agent against rule-based and random play |
+| Smart hints | For any half-filled board: points out mistakes, or names the next forced cell and the constraints that force it |
+| Snap & Solve | Reads a Sudoku from a screenshot (k-nearest neighbours on rendered digit templates) |
+| Generator and editor | Unique puzzles for every game, graded easy → extreme; type your own puzzle and the editor counts its solutions |
+| Logic track | Sudoku → CNF, DPLL, uniqueness by entailment (KB ∪ {¬s} unsatisfiable ⇒ KB ⊨ s) |
+| Benchmarks | Ten reproducible experiments (E1–E10); heavy runs on Kaggle |
 
 ## How it works
 
@@ -44,7 +48,19 @@ Each puzzle becomes a **factor graph**: variables `X_i` with domains, and factor
 weight(x) = f_1(x) · f_2(x) · … · f_m(x) = 1
 ```
 
-A 9×9 Sudoku has 81 variables and 810 binary "≠" factors; Kakuro adds a sum factor for every run. The solver climbs an **algorithm ladder**:
+A 9×9 Sudoku has 81 variables and 810 binary "≠" factors. The other games only bring new factors, and each factor knows how to prune its own domains:
+
+| Game | Variables | Factors |
+|---|---|---|
+| Sudoku | cells, 1..N | all-different per row, column and box |
+| Kakuro | white cells, 1..9 | one sum-and-all-different factor per run (exact support for short runs) |
+| KenKen | cells, 1..N | Latin square + one arithmetic cage factor (+ − × ÷) per cage |
+| Futoshiki | cells, 1..N | Latin square + "less than" factors (bounds propagation) |
+| Nonogram | cells, {0, 1} | one line factor per row and column (a line solver over all block placements) |
+| Zebra | each attribute value, its house 1..5 | all-different per attribute + one factor per clue (same house, next to, left of…) |
+| Minesweeper | hidden frontier cells, {0, 1} | one count factor per revealed number |
+
+The solver climbs an **algorithm ladder**, the same for every game:
 
 | ID | Technique |
 |---|---|
@@ -54,7 +70,10 @@ A 9×9 Sudoku has 81 variables and 810 binary "≠" factors; Kakuro adds a sum f
 | `lcv` | + Least constraining value |
 | `mac` | Maintaining arc consistency (AC-3 after every assignment) |
 | `mac+` | + Global all-different reasoning (hidden singles) |
-| `dpll` | Propositional encoding solved with DPLL (unit propagation) |
+| `dpll` | Sudoku as CNF, solved with DPLL (unit propagation) |
+| `cdcl` | Any game as CNF, solved with conflict-driven clause learning |
+| `nmac` | MAC with the graph neural network's value order (Sudoku 9×9) |
+| `nn` | The network alone: fill its most confident cell, repeat (no guarantee) |
 
 ## Results
 
@@ -101,7 +120,7 @@ Global factors keep the same search and halve the time. The 243 redundant clause
 
 **E4: scaling up** (generated puzzles: 10 at 4×4, 12 at 6×6, 40 at 9×9, 8 at 16×16)
 
-Every algorithm handles 9×9, and only `bt` times out there (12.5%). At 16×16 only `mac+` finishes, in a median 208 ms; the other six hit the limit on all 8 puzzles. Kakuro joins this comparison in Phase 2.
+Every algorithm handles 9×9, and only `bt` times out there (12.5%). At 16×16 only `mac+` finishes, in a median 208 ms; the other six hit the limit on all 8 puzzles. E6 below extends this comparison to the other games.
 
 ![Median solve time against grid size](data/results/e4_scale.png)
 
@@ -114,7 +133,84 @@ Every algorithm handles 9×9, and only `bt` times out there (12.5%). At 16×16 o
 | Hard | 100% | 25 | 1.88 | 100% |
 | Extreme | 67% | 24 | 16.65 | 100% |
 
-An Extreme request that misses returns the closest grade instead; all 33 misses came back Hard. Uniqueness is proved by DPLL entailment up to 9×9. At 16×16 it rests on `mac+` finding no second solution, because our DPLL has no clause learning and cannot finish that proof. Clue counts follow the generator's target for each grade, so they are a setting and not a finding.
+An Extreme request that misses returns the closest grade instead; all 33 misses came back Hard. Uniqueness is proved by DPLL entailment up to 9×9; at 16×16, where DPLL cannot finish the proof, the Phase 2 CDCL solver proves it (about 0.1 s per puzzle). Clue counts follow the generator's target for each grade, so they are a setting and not a finding.
+
+### Phase 2 results (E6–E10)
+
+Kaggle runs: GNN training, E7 and E8 on a T4 GPU session; E6, E9 and E10 on a 4-vCPU session ([data/results/kaggle_run2.txt](data/results/kaggle_run2.txt)).
+
+**E6: one engine, every game** (20 sample puzzles per game, 10 s limit). Median search nodes:
+
+| Game | `bt` | `fc` | `mrv` | `mac` | `mac+` | `cdcl` |
+|---|---:|---:|---:|---:|---:|---:|
+| Sudoku (4×4 to 16×16) | 4,585 (45% timed out) | 2,758 (40%) | 560 (40%) | 216 (40%) | 105 | 86 |
+| Kakuro | 17,052 (35%) | 68 | 226 | 16 | 16 | 16 |
+| KenKen | 2,226 | 74 | 88 | 25 | 25 | 25 |
+| Futoshiki | 47,092 (35%) | 51 | 38 | 21 | 20 | 20 |
+| Nonogram | 170,038 (50%) | 100 | 64 | 64 | 64 | 64 |
+| Zebra | 464 | 92 | 32 | 20 | 20 | 22 |
+
+With no game-specific search code, the same ladder holds in every game: naive backtracking times out on a third to half of the puzzles in four games, while MAC's median stays between 16 and 64 nodes on every game except Sudoku. Only `mac+` and clause learning (`cdcl`) finish every puzzle, including the 16×16 Sudokus. The ladder is not monotone everywhere: on Kakuro, MRV searches more than plain forward checking (226 against 68 median nodes). On Nonograms, every algorithm that propagates gives the same count, because the line factors already decide most cells.
+
+![Median nodes per game and algorithm](data/results/e6_games.png)
+
+**E7: neuro-symbolic Sudoku** (the graph neural network, 101k parameters, trained for 2 h on 1.5M puzzles that exclude the test set; tested on the 1000 rated puzzles)
+
+| Bucket | Cells right (one pass) | Puzzle right (one pass) | Puzzle right (one cell per pass) | MAC backtracks | MAC+ backtracks | Neural MAC backtracks |
+|---|---:|---:|---:|---:|---:|---:|
+| Easy | 99.9% | 99.2% | 1.6% | 69.8 | 0.0 | 1.3 |
+| Medium | 94.6% | 74.8% | 6.0% | 81.9 | 1.6 | 4.9 |
+| Hard | 88.6% | 51.2% | 8.4% | 106.9 | 4.5 | 12.1 |
+| Extreme | 82.6% | 30.4% | 8.0% | 149.5 | 10.8 | 40.4 |
+
+Backtracks are means. Three findings:
+- **The network guides search well.** Used as MAC's value order, it cuts MAC's backtracks 52× on easy puzzles and 3.7× on extreme ones. Neural MAC solved all 1000, as it must, since propagation and search stay exact. Hidden singles (`mac+`) still backtrack less, and `mac+` runs faster (median 28–30 ms against 38–40 ms).
+- **Alone, it is right in proportion to difficulty**: whole puzzles from 99% (easy) down to 30% (extreme) in a single forward pass.
+- **Re-running it one cell at a time is much worse**, which we did not expect. Nearly full grids never appear in the training data (dataset puzzles leave 50+ cells empty). On grids with one empty cell its accuracy collapses: digits 4 and 6 drop to 0%. The `nn` solver therefore uses one pass; training on partly filled grids is the fix for future work.
+
+![Network accuracy and backtracks per bucket](data/results/e7_neural.png)
+
+**E8: what predicts difficulty?** (ridge regression; 12,000 rated puzzles, 3,000 per bucket, split 80/20; none from the E7 test set)
+
+| Features | Spearman ρ (test) | MAE (rating 0–8.5) |
+|---|---:|---:|
+| Clue count | −0.002 | 1.46 |
+| Network uncertainty (+ clues) | 0.705 | 1.01 |
+| Solver effort (mac, mac+) | 0.635 | 1.10 |
+| Solver effort + deduction rules | 0.802 | 0.93 |
+| All | **0.864** | **0.79** |
+
+Clue count says nothing about difficulty here. The network's uncertainty alone beats raw solver effort, and the mix of deduction rules (naked singles, hidden singles, guesses) adds the most.
+
+![Difficulty model comparison](data/results/e8_difficulty.png)
+
+**E9: Minesweeper agents** (200 games per agent and board; the first click is always safe)
+
+| Board | Random | Rule (propagation only) | Probabilistic (exact inference) |
+|---|---:|---:|---:|
+| Beginner 9×9, 10 mines | 0% | 78.5% | **94.5%** |
+| Intermediate 16×16, 40 mines | 0% | 49.5% | **85.5%** |
+| Expert 16×30, 99 mines | 0% | 1.5% | **45.5%** |
+
+Exact marginals matter most where guessing is unavoidable. On expert boards the rule agent must guess 3.7 times per game and almost always loses; the probabilistic agent guesses 2.7 times, at the safest cells, and wins 30 times as often. A median expert game costs 14 s of exact enumeration in pure Python.
+
+![Win rate per agent](data/results/e9_minesweeper.png)
+
+**E10: one generator for every game** (6 runs per game and size, 60 s budget, medium grade requested)
+
+Every KenKen, Futoshiki, Nonogram and Zebra run produced a puzzle proved unique, in under 0.6 s (median). Kakuro is the hard case: a random fill rarely has a unique solution, so the generator repairs the fill by local search. That takes a median 11 s at 5×5 and 6×6 and 23 s at 7×7; at 8×8, 3 of 6 runs hit the budget. The 8×8 samples in `data/` were generated offline with a longer budget.
+
+## The AI playground
+
+`python main.py`, then open the app:
+
+| Tab | What to try |
+|---|---|
+| **Arcade** | Pick a game. *Play* with smart hints, *Watch it think* with narration and the search tree, *Race* four algorithms, *Editor* to type a puzzle and check that it has exactly one solution, *Generate* a new one |
+| **Neural** | The network's confidence over the current Sudoku as a heat-map, network-only vs Neural MAC vs MAC, predicted difficulty, Snap & Solve |
+| **Minesweeper** | Play yourself, show every hidden cell's exact mine probability, or let an agent play |
+| Play · Watch it think · Race · Explain · Generate | The Phase 1 Sudoku tabs, now with the CDCL, Neural MAC and network-only solvers |
+| **Benchmarks** | E1–E10 tables and charts |
 
 ## Quick start
 
@@ -143,9 +239,11 @@ The overview page opens at <http://127.0.0.1:8000> and the app is at `/app.html`
 ```text
 python main.py                                   # launch the web app
 python main.py solve "<puzzle>" --algo mac       # solve from the command line (add --explain for the reasoning)
-python main.py bench --exp e1                    # run an experiment, write data/results/ (see data/README.md)
-python main.py generate --difficulty hard        # create a puzzle with a unique solution
+python main.py solve data/zebra/puzzles.txt --type zebra --explain   # any game: --type kakuro|kenken|futoshiki|nonogram|zebra
+python main.py bench --exp e1                    # run an experiment, write data/results/ (e1-e10, see data/README.md)
+python main.py generate --difficulty hard        # create a puzzle with a unique solution (add --type and --size)
 python main.py site                              # build the static website for GitHub Pages into site/
+python -m support.kaggle_job --job train --out build/k   # pack the heavy runs into a Kaggle kernel
 python -m pytest -q                              # run the tests
 ```
 
@@ -172,8 +270,9 @@ Organized as the course manual requires:
 ├── main.py            # entry point: serve | solve | bench | generate | site
 ├── README.md          # this file
 ├── requirements.txt   # Python libraries
-├── data/              # datasets (see data/README.md)
-├── support/           # all other code: CSP engine, puzzles, SAT, web UI, tests
+├── data/              # datasets, sample puzzles per game, trained models, results (see data/README.md)
+├── support/           # all other code: CSP engine, SAT, AI modules, web UI, tests
+│   └── games/         # one module per game, on the shared engine
 └── others/            # reports (PDF), presentations (PPTX), demo video
 ```
 
@@ -193,16 +292,23 @@ This table is the route for our 4-minute code walkthrough.
 | 8 | [support/explain.py](support/explain.py) · [support/generator.py](support/generator.py) | Deductions in English; unique graded puzzles |
 | 9 | [support/benchmark.py](support/benchmark.py) · [support/figures.py](support/figures.py) | Experiments E1–E5 |
 | 10 | [support/api.py](support/api.py) · [support/server.py](support/server.py) · [support/web/](support/web/) | API and UI (`replay.js` drives every animation); `index.html` is the overview page, `app.html` the app |
-| 11 | [support/tests/](support/tests/) | pytest suite, run by CI on every push |
+| 11 | [support/games/base.py](support/games/base.py) · [support/games/](support/games/) | The game interface; each game is a parser, factors and a layout (`kakuro.py` shows a custom `revise`) |
+| 12 | [support/cdcl.py](support/cdcl.py) | Any factor graph → CNF; clause learning with watched literals |
+| 13 | [support/neural.py](support/neural.py) · [support/train_gnn.py](support/train_gnn.py) | The graph neural network in numpy; its PyTorch training script |
+| 14 | [support/difficulty.py](support/difficulty.py) · [support/hints.py](support/hints.py) · [support/imagein.py](support/imagein.py) | Learned difficulty, smart hints and narration, screenshot import |
+| 15 | [support/games/minesweeper.py](support/games/minesweeper.py) | Exact mine probabilities; the three agents |
+| 16 | [support/experiments.py](support/experiments.py) · [support/kaggle_job.py](support/kaggle_job.py) | Experiments E6–E10 and the Kaggle runner |
+| 17 | [support/api_games.py](support/api_games.py) · [support/web/arcade.js](support/web/arcade.js) · [support/web/gameboard.js](support/web/gameboard.js) | Phase 2 API; one board renderer and replay for every game |
+| 18 | [support/tests/](support/tests/) | pytest suite, run by CI on every push |
 
 ## Team
 
-| Name | Student ID | Role |
-|---|---|---|
-| Md Shihabul Alam Shihab | 2233115642 | CSP engine and search |
-| Rayed Riasat Rabbi  | 2311649042 | Puzzle modeling, propagation, generator |
-| Rifat Imtiaze Ruddro | 2311474642 | Logic track, explanations, experiments |
-| Sayma Akhter Snigdha | 1620838042 | Web app, demo video, integration |
+| Name | Student ID | Phase 1 | Phase 2 |
+|---|---|---|---|
+| Md Shihabul Alam Shihab | 2233115642 | CSP engine and search | CDCL and the generic CNF, hint engine, GNN and difficulty pipelines, Kaggle runs |
+| Rayed Riasat Rabbi  | 2311649042 | Puzzle modeling, propagation, generator | Plan, game interface, the five new game engines, neural solver integration, API and Arcade integration |
+| Rifat Imtiaze Ruddro | 2311474642 | Logic track, explanations, experiments | Tests, Minesweeper agent, datasets, experiment figures, docs |
+| Sayma Akhter Snigdha | 1620838042 | Web app, demo video, integration | Arcade, Neural and Minesweeper tabs, UI polish, README |
 
 ## References
 
@@ -210,4 +316,4 @@ Full list in our final report. Key sources: Russell & Norvig, *AIMA* (Ch. 6–7)
 
 ## Acknowledgements
 
-Course: CSE 440, North South University. AI tools: Claude (Anthropic) helped draft the project plan and the repository scaffold; all solver code and experiments are written and verified by the team.
+Course: CSE 440, North South University. AI tools: Claude (Anthropic) helped draft the project plan and the repository scaffold, and assisted with the Phase 2 implementation; the team reviewed, tested and ran every part. Phase 2 references: Marques-Silva & Sakallah (1999) on CDCL; Moskewicz et al. (2001) on watched literals and VSIDS; Palm, Paquet & Winther (2018), *Recurrent Relational Networks*, for message passing on Sudoku; Pelánek (2014) on difficulty rating; Studholme (2000) on Minesweeper as a CSP.

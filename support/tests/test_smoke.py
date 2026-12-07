@@ -28,10 +28,18 @@ def test_solve_command_rejects_bad_input(capsys):
     assert "Invalid puzzle" in capsys.readouterr().out
 
 
-def test_kakuro_is_reported_as_planned(capsys):
-    assert main.main(["solve", "x", "--type", "kakuro"]) == 2
-    assert main.main(["generate", "--type", "kakuro"]) == 2
-    assert "planned" in capsys.readouterr().out
+def test_solve_command_handles_every_game(capsys):
+    assert main.main(["solve", str(ROOT / "data" / "zebra" / "puzzles.txt"), "--type", "zebra", "--algo", "mac"]) == 0
+    assert "Norwegian is in house 1" in capsys.readouterr().out
+    assert main.main(["solve", "4\nAB\nAB", "--type", "kenken"]) == 2  # bad input is reported, not raised
+    assert "Invalid puzzle" in capsys.readouterr().out
+
+
+def test_bench_routes_phase2_experiments(monkeypatch):
+    calls = []
+    monkeypatch.setattr("support.experiments.run", lambda *args: calls.append(args) or "ok")
+    assert main.main(["bench", "--exp", "e9", "--limit", "2"]) == 0
+    assert calls and calls[0][0] == "e9" and calls[0][1] == 2
 
 
 def test_generate_command_prints_puzzle_and_grade(capsys):

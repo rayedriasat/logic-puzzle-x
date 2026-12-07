@@ -64,7 +64,7 @@ def _dig(solved: list, size: int, box: tuple, difficulty: str, rng: random.Rando
 
 
 def generate_sudoku(size: int = 9, difficulty: str = "medium", seed=None, box=None, budget: float = 30.0) -> tuple:
-    """Return (puzzle Grid, solution dict, grade); digging proved uniqueness with mac+, SAT re-proves it up to 9x9.
+    """Return (puzzle Grid, solution dict, grade); digging proved uniqueness with mac+, SAT re-proves it.
 
     Keeps the attempt closest to the requested grade if `budget` seconds or ATTEMPTS run out.
     """
@@ -84,7 +84,8 @@ def generate_sudoku(size: int = 9, difficulty: str = "medium", seed=None, box=No
             break
     _, puzzle, solved, found = best
     solution = dict(enumerate(solved))
-    # shortcut: our DPLL cannot finish 16x16 unsatisfiability proofs, add clause learning to cover them
-    if size <= 9 and not sat.is_unique(puzzle, solution):
+    # DPLL proves uniqueness by entailment up to 9x9; clause learning (cdcl) also finishes 16x16 proofs
+    unique = sat.is_unique(puzzle, solution) if size <= 9 else len(solve_grid(puzzle, "cdcl", limit=2).solutions) == 1
+    if not unique:
         raise RuntimeError("generator produced a puzzle with more than one solution")  # MAC and SAT disagree: a bug
     return puzzle, solution, found

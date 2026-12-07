@@ -1,0 +1,373 @@
+{
+ "final": {
+  "steps": 26041,
+  "cell_acc": 0.95,
+  "puzzle_acc": 0.78
+ },
+ "history": [
+  {
+   "step": 500,
+   "minutes": 2.3,
+   "loss": 0.5073,
+   "cell_acc": 0.819,
+   "puzzle_acc": 0.1206
+  },
+  {
+   "step": 1000,
+   "minutes": 4.6,
+   "loss": 0.435,
+   "cell_acc": 0.8732,
+   "puzzle_acc": 0.4228
+  },
+  {
+   "step": 1500,
+   "minutes": 6.9,
+   "loss": 0.4075,
+   "cell_acc": 0.8934,
+   "puzzle_acc": 0.5286
+  },
+  {
+   "step": 2000,
+   "minutes": 9.2,
+   "loss": 0.4124,
+   "cell_acc": 0.9003,
+   "puzzle_acc": 0.5562
+  },
+  {
+   "step": 2500,
+   "minutes": 11.5,
+   "loss": 0.3809,
+   "cell_acc": 0.9115,
+   "puzzle_acc": 0.5976
+  },
+  {
+   "step": 3000,
+   "minutes": 13.9,
+   "loss": 0.3847,
+   "cell_acc": 0.9144,
+   "puzzle_acc": 0.6134
+  },
+  {
+   "step": 3500,
+   "minutes": 16.2,
+   "loss": 0.385,
+   "cell_acc": 0.9172,
+   "puzzle_acc": 0.6262
+  },
+  {
+   "step": 4000,
+   "minutes": 18.5,
+   "loss": 0.3651,
+   "cell_acc": 0.9241,
+   "puzzle_acc": 0.6746
+  },
+  {
+   "step": 4500,
+   "minutes": 20.8,
+   "loss": 0.3598,
+   "cell_acc": 0.9236,
+   "puzzle_acc": 0.6526
+  },
+  {
+   "step": 5000,
+   "minutes": 23.1,
+   "loss": 0.3574,
+   "cell_acc": 0.9258,
+   "puzzle_acc": 0.6566
+  },
+  {
+   "step": 5500,
+   "minutes": 25.4,
+   "loss": 0.3558,
+   "cell_acc": 0.9274,
+   "puzzle_acc": 0.6604
+  },
+  {
+   "step": 6000,
+   "minutes": 27.7,
+   "loss": 0.3524,
+   "cell_acc": 0.9313,
+   "puzzle_acc": 0.678
+  },
+  {
+   "step": 6500,
+   "minutes": 30.0,
+   "loss": 0.3487,
+   "cell_acc": 0.9285,
+   "puzzle_acc": 0.6824
+  },
+  {
+   "step": 7000,
+   "minutes": 32.3,
+   "loss": 0.3378,
+   "cell_acc": 0.9342,
+   "puzzle_acc": 0.7144
+  },
+  {
+   "step": 7500,
+   "minutes": 34.6,
+   "loss": 0.3431,
+   "cell_acc": 0.9334,
+   "puzzle_acc": 0.7054
+  },
+  {
+   "step": 8000,
+   "minutes": 36.9,
+   "loss": 0.3493,
+   "cell_acc": 0.9273,
+   "puzzle_acc": 0.6472
+  },
+  {
+   "step": 8500,
+   "minutes": 39.2,
+   "loss": 0.3515,
+   "cell_acc": 0.9319,
+   "puzzle_acc": 0.6868
+  },
+  {
+   "step": 9000,
+   "minutes": 41.5,
+   "loss": 0.3448,
+   "cell_acc": 0.9365,
+   "puzzle_acc": 0.7188
+  },
+  {
+   "step": 9500,
+   "minutes": 43.9,
+   "loss": 0.3441,
+   "cell_acc": 0.9373,
+   "puzzle_acc": 0.7088
+  },
+  {
+   "step": 10000,
+   "minutes": 46.2,
+   "loss": 0.3349,
+   "cell_acc": 0.9374,
+   "puzzle_acc": 0.7206
+  },
+  {
+   "step": 10500,
+   "minutes": 48.5,
+   "loss": 0.3399,
+   "cell_acc": 0.9367,
+   "puzzle_acc": 0.7094
+  },
+  {
+   "step": 11000,
+   "minutes": 50.8,
+   "loss": 0.3452,
+   "cell_acc": 0.9344,
+   "puzzle_acc": 0.6856
+  },
+  {
+   "step": 11500,
+   "minutes": 53.1,
+   "loss": 0.3434,
+   "cell_acc": 0.9391,
+   "puzzle_acc": 0.7374
+  },
+  {
+   "step": 12000,
+   "minutes": 55.4,
+   "loss": 0.3342,
+   "cell_acc": 0.9399,
+   "puzzle_acc": 0.7238
+  },
+  {
+   "step": 12500,
+   "minutes": 57.7,
+   "loss": 0.3283,
+   "cell_acc": 0.9401,
+   "puzzle_acc": 0.7486
+  },
+  {
+   "step": 13000,
+   "minutes": 60.0,
+   "loss": 0.3309,
+   "cell_acc": 0.942,
+   "puzzle_acc": 0.7458
+  },
+  {
+   "step": 13500,
+   "minutes": 62.3,
+   "loss": 0.3191,
+   "cell_acc": 0.9413,
+   "puzzle_acc": 0.7444
+  },
+  {
+   "step": 14000,
+   "minutes": 64.6,
+   "loss": 0.3291,
+   "cell_acc": 0.9426,
+   "puzzle_acc": 0.7502
+  },
+  {
+   "step": 14500,
+   "minutes": 66.9,
+   "loss": 0.3212,
+   "cell_acc": 0.9431,
+   "puzzle_acc": 0.7456
+  },
+  {
+   "step": 15000,
+   "minutes": 69.2,
+   "loss": 0.3227,
+   "cell_acc": 0.9447,
+   "puzzle_acc": 0.7546
+  },
+  {
+   "step": 15500,
+   "minutes": 71.5,
+   "loss": 0.3179,
+   "cell_acc": 0.945,
+   "puzzle_acc": 0.7608
+  },
+  {
+   "step": 16000,
+   "minutes": 73.8,
+   "loss": 0.3161,
+   "cell_acc": 0.9447,
+   "puzzle_acc": 0.7568
+  },
+  {
+   "step": 16500,
+   "minutes": 76.1,
+   "loss": 0.3208,
+   "cell_acc": 0.946,
+   "puzzle_acc": 0.7584
+  },
+  {
+   "step": 17000,
+   "minutes": 78.4,
+   "loss": 0.3171,
+   "cell_acc": 0.9461,
+   "puzzle_acc": 0.7588
+  },
+  {
+   "step": 17500,
+   "minutes": 80.7,
+   "loss": 0.325,
+   "cell_acc": 0.9467,
+   "puzzle_acc": 0.7632
+  },
+  {
+   "step": 18000,
+   "minutes": 83.0,
+   "loss": 0.3123,
+   "cell_acc": 0.9464,
+   "puzzle_acc": 0.7592
+  },
+  {
+   "step": 18500,
+   "minutes": 85.3,
+   "loss": 0.3197,
+   "cell_acc": 0.9475,
+   "puzzle_acc": 0.7636
+  },
+  {
+   "step": 19000,
+   "minutes": 87.6,
+   "loss": 0.3243,
+   "cell_acc": 0.9464,
+   "puzzle_acc": 0.7478
+  },
+  {
+   "step": 19500,
+   "minutes": 89.9,
+   "loss": 0.3131,
+   "cell_acc": 0.9479,
+   "puzzle_acc": 0.7762
+  },
+  {
+   "step": 20000,
+   "minutes": 92.2,
+   "loss": 0.3148,
+   "cell_acc": 0.9489,
+   "puzzle_acc": 0.772
+  },
+  {
+   "step": 20500,
+   "minutes": 94.5,
+   "loss": 0.3176,
+   "cell_acc": 0.9495,
+   "puzzle_acc": 0.7774
+  },
+  {
+   "step": 21000,
+   "minutes": 96.8,
+   "loss": 0.3111,
+   "cell_acc": 0.9486,
+   "puzzle_acc": 0.7746
+  },
+  {
+   "step": 21500,
+   "minutes": 99.1,
+   "loss": 0.3084,
+   "cell_acc": 0.9495,
+   "puzzle_acc": 0.7786
+  },
+  {
+   "step": 22000,
+   "minutes": 101.4,
+   "loss": 0.312,
+   "cell_acc": 0.9497,
+   "puzzle_acc": 0.7762
+  },
+  {
+   "step": 22500,
+   "minutes": 103.7,
+   "loss": 0.3094,
+   "cell_acc": 0.9499,
+   "puzzle_acc": 0.7706
+  },
+  {
+   "step": 23000,
+   "minutes": 106.0,
+   "loss": 0.3074,
+   "cell_acc": 0.9502,
+   "puzzle_acc": 0.7834
+  },
+  {
+   "step": 23500,
+   "minutes": 108.3,
+   "loss": 0.3087,
+   "cell_acc": 0.9491,
+   "puzzle_acc": 0.7736
+  },
+  {
+   "step": 24000,
+   "minutes": 110.6,
+   "loss": 0.3037,
+   "cell_acc": 0.95,
+   "puzzle_acc": 0.7772
+  },
+  {
+   "step": 24500,
+   "minutes": 112.9,
+   "loss": 0.3156,
+   "cell_acc": 0.9502,
+   "puzzle_acc": 0.7776
+  },
+  {
+   "step": 25000,
+   "minutes": 115.2,
+   "loss": 0.3116,
+   "cell_acc": 0.9499,
+   "puzzle_acc": 0.781
+  },
+  {
+   "step": 25500,
+   "minutes": 117.5,
+   "loss": 0.3103,
+   "cell_acc": 0.9499,
+   "puzzle_acc": 0.7808
+  },
+  {
+   "step": 26000,
+   "minutes": 119.8,
+   "loss": 0.3163,
+   "cell_acc": 0.95,
+   "puzzle_acc": 0.78
+  }
+ ]
+}

@@ -35,6 +35,24 @@ def _lcv(csp, x, domains, var):
     return sorted(domains[var], key=lambda value: (sum(value in domains[u] for u in free), value))
 
 
+def _mrv_prior(csp, x, domains):
+    """nmac: MRV, ties broken by the network's confidence in the variable's best remaining value."""
+    free = [v for v in range(csp.n) if v not in x]
+    size = min(len(domains[v]) for v in free)
+    ties = [v for v in free if len(domains[v]) == size]
+    prior = getattr(csp, "prior", None)
+    if prior is None:  # no network for this CSP: plain MRV + degree, so nmac degrades to mac
+        return max(ties, key=lambda v: sum(u not in x for u in csp.neighbors[v]))
+    return max(ties, key=lambda v: max(prior[v][value - 1] for value in domains[v]))
+
+
+def _prior_order(csp, x, domains, var):
+    """nmac: most probable value first, according to the network (support/neural.py)."""
+    if getattr(csp, "prior", None) is None:
+        return _lcv(csp, x, domains, var)
+    return sorted(domains[var], key=lambda value: (-csp.prior[var][value - 1], value))
+
+
 def _no_inference(csp, domains, var, tracer):
     return True
 
@@ -55,6 +73,7 @@ ALGORITHMS = {
     "lcv": (_mrv, _lcv, forward_check),
     "mac": (_mrv, _lcv, _mac),
     "mac+": (_mrv, _lcv, _mac_plus),
+    "nmac": (_mrv_prior, _prior_order, _mac),  # needs csp.prior (neural.attach_prior)
 }
 
 
@@ -120,7 +139,7 @@ def _propagate_givens(csp, domains, x, algorithm, tracer) -> bool:
     """Root node: the same inference as the search, applied to the conditioned givens."""
     if algorithm == "bt":
         return True
-    if algorithm == "mac":
+    if algorithm in ("mac", "nmac"):
         return ac3(csp, domains, tracer)
     if algorithm == "mac+":
         return global_propagate(csp, domains, tracer)

@@ -20,6 +20,9 @@
       <button data-tab="race" aria-selected="false">Race</button>
       <button data-tab="explain" aria-selected="false">Explain</button>
       <button data-tab="generate" aria-selected="false">Generate</button>
+      <button data-tab="arcade" aria-selected="false">Arcade</button>
+      <button data-tab="neural" aria-selected="false">Neural</button>
+      <button data-tab="mines" aria-selected="false">Minesweeper</button>
       <button data-tab="bench" aria-selected="false">Benchmarks</button>
     </nav>
     <p class="status" id="status"><span class="dot"></span><span id="status-text">Checking solver…</span></p>
@@ -102,6 +105,9 @@
           <button data-algo="mac" aria-pressed="true">MAC</button>
           <button data-algo="mac+" aria-pressed="false">MAC+</button>
           <button data-algo="dpll" aria-pressed="false">SAT</button>
+          <button data-algo="cdcl" aria-pressed="false">CDCL</button>
+          <button data-algo="nmac" aria-pressed="false">Neural MAC</button>
+          <button data-algo="nn" aria-pressed="false">Network only</button>
         </div>
         <button class="primary" id="solve-run">Solve</button>
         <p class="verdict idle" id="solve-summary" role="status">Pick an algorithm and press Solve.</p>
@@ -186,6 +192,107 @@
       </aside>
     </section>
 
+    <section class="view" id="view-arcade" hidden>
+      <div class="panel arcade-top">
+        <div class="chips" id="arcade-games" aria-label="Game"></div>
+        <div class="row wrap arcade-pick">
+          <label class="grow">Puzzle <select id="arcade-puzzle"></select></label>
+          <label>Size <select id="arcade-size"></select></label>
+          <label>Difficulty <select id="arcade-difficulty"></select></label>
+          <button class="ghost" id="arcade-generate">Generate</button>
+        </div>
+        <div class="chips" id="arcade-modes" aria-label="Mode"></div>
+        <p class="caption"><span id="arcade-rules"></span> <span id="arcade-info"></span></p>
+      </div>
+      <div class="stage">
+        <div class="board-wrap">
+          <div id="arcade-board"></div>
+          <div class="race-grid two" id="arcade-race" hidden></div>
+          <div id="arcade-transport-wrap" hidden>
+            <div class="transport">
+              <button class="ghost" id="arcade-start" aria-label="Back to start">⏮</button>
+              <button class="ghost" id="arcade-back" aria-label="Step back">◀</button>
+              <button class="primary round" id="arcade-play" aria-label="Play">▶</button>
+              <button class="ghost" id="arcade-forward" aria-label="Step forward">▶▶</button>
+              <button class="ghost" id="arcade-end" aria-label="Jump to end">⏭</button>
+            </div>
+            <label class="scrub"><span class="sr">Replay position</span><input type="range" id="arcade-scrub" min="0" max="0" value="0"><output id="arcade-scrub-label">0 / 0</output></label>
+          </div>
+          <div class="deduction panel" id="arcade-narration" role="status" hidden>
+            <p class="kind" id="arcade-narration-kind"></p>
+            <p class="big" id="arcade-narration-text"></p>
+          </div>
+        </div>
+        <aside class="panel side">
+          <div id="arcade-play-panel" class="side">
+            <div class="pad" id="arcade-pad"></div>
+            <div class="row"><button class="ghost" id="arcade-erase">Erase</button><button class="ghost" id="arcade-restart">Restart</button></div>
+            <div class="row"><button class="ghost" id="arcade-hint-btn">Smart hint</button><button class="ghost" id="arcade-check">Check</button><button class="ghost" id="arcade-reveal">Reveal</button></div>
+            <p class="hint" id="arcade-hint" role="status"></p>
+            <button class="ghost" id="arcade-apply" hidden>Apply this hint</button>
+            <p class="keys">Click a cell, then a value (or type it). Nonogram: click cycles shaded → blank → empty. Zebra: click a house.</p>
+          </div>
+          <div id="arcade-watch-panel" class="side" hidden>
+            <div class="chips" id="arcade-algos" aria-label="Algorithm"></div>
+            <button class="primary" id="arcade-solve">Solve</button>
+            <p class="verdict idle" id="arcade-verdict" role="status">Pick an algorithm and press Solve.</p>
+            <p class="caption" id="arcade-stats"></p>
+            <div class="tree" id="arcade-tree" aria-label="Search tree"></div>
+            <p class="keys">Space plays or pauses · ← → step. Emerald: path to the solution · rose: dead ends.</p>
+          </div>
+          <div id="arcade-race-panel" class="side" hidden>
+            <div class="side" id="arcade-race-picks"></div>
+            <label>Event rate
+              <select id="arcade-race-speed"><option value="300">300 events/s</option><option value="3000" selected>3,000 events/s</option><option value="20000">20,000 events/s</option></select>
+            </label>
+            <button class="primary" id="arcade-race-start">Start</button>
+            <p class="caption" id="arcade-race-status" role="status"></p>
+          </div>
+          <div id="arcade-editor-panel" class="side" hidden>
+            <label>Puzzle text <textarea id="arcade-editor-text" rows="12" spellcheck="false"></textarea></label>
+            <div class="row"><button class="ghost" id="arcade-editor-check">Check</button><button class="primary" id="arcade-editor-use">Use this puzzle</button></div>
+            <button class="ghost" id="arcade-editor-example">Show the format example</button>
+            <p class="verdict idle" id="arcade-editor-verdict" role="status">Edit the text, then Check: it parses, counts solutions and grades it.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view stage" id="view-neural" hidden>
+      <div class="board-wrap">
+        <div id="neural-board"></div>
+        <p class="caption">Cell brightness = the network's confidence in its top digit.</p>
+      </div>
+      <aside class="panel side">
+        <div class="row"><button class="primary" id="neural-ask">Ask the network</button><button class="ghost" id="neural-truth">Show mistakes</button></div>
+        <p class="hint" id="neural-out" role="status"></p>
+        <button class="ghost" id="neural-compare">Compare: MAC · MAC+ · Neural MAC · network only</button>
+        <div class="scroll" id="neural-table"></div>
+        <button class="ghost" id="neural-rate">Predict difficulty</button>
+        <p class="hint" id="neural-rating" role="status"></p>
+        <label>Snap &amp; Solve: a cropped screenshot of a 9×9 Sudoku <input type="file" id="neural-snap" accept="image/*"></label>
+        <p class="hint" id="neural-snap-out" role="status"></p>
+        <p class="keys">A graph neural network on the factor graph: each cell passes messages to its 20 peers (its Markov blanket), 24 rounds.</p>
+      </aside>
+    </section>
+
+    <section class="view stage" id="view-mines" hidden>
+      <div class="board-wrap">
+        <div class="mines" id="mines-board" role="grid" aria-label="Minesweeper board"></div>
+        <p class="verdict idle" id="mines-status" role="status"></p>
+      </div>
+      <aside class="panel side">
+        <div class="row">
+          <label>Board <select id="mines-size"><option value="beginner">Beginner 9×9 · 10</option><option value="intermediate">Intermediate 16×16 · 40</option></select></label>
+          <label>Agent <select id="mines-agent"><option value="probabilistic">Probabilistic (exact inference)</option><option value="rule">Rule (propagation only)</option><option value="random">Random</option></select></label>
+        </div>
+        <div class="row"><button class="ghost" id="mines-new">New game</button><button class="ghost" id="mines-probs">Show probabilities</button></div>
+        <div class="row"><button class="ghost" id="mines-step">Agent move</button><button class="primary" id="mines-auto">Let the agent play</button></div>
+        <p class="hint" id="mines-why" role="status"></p>
+        <p class="keys">Left click opens, right click flags. Each number is a factor: the sum of its hidden neighbours. Probabilities come from enumerating every mine layout that fits, weighted by how many ways the remaining mines fit elsewhere.</p>
+      </aside>
+    </section>
+
     <section class="view bench" id="view-bench" hidden>
       <p class="hint" id="bench-empty" hidden>No results yet. Run <code>python main.py bench</code> to fill <code>data/results/</code>.</p>
       <div id="bench-body" hidden>
@@ -195,6 +302,11 @@
         <article class="panel"><h2>E3: three formulations of one puzzle</h2><div class="scroll" id="table-e3"></div></article>
         <article class="panel"><h2>E4: scaling from 4×4 to 16×16</h2><p class="caption">Median solve time in ms, log scale. A hollow point means the median run hit the 10 s limit, so the true time is higher.</p><div class="chart"><canvas id="chart-e4" aria-label="Median time by grid size"></canvas></div><div class="scroll" id="table-e4"></div></article>
         <article class="panel"><h2>E5: generator quality</h2><div class="scroll" id="table-e5"></div></article>
+        <article class="panel"><h2>E6: one engine, every game</h2><p class="caption">Median search nodes per game and algorithm (log scale) on the sample puzzles.</p><div class="chart"><canvas id="chart-e6" aria-label="Median nodes per game and algorithm"></canvas></div><div class="scroll" id="table-e6"></div></article>
+        <article class="panel"><h2>E7: neuro-symbolic Sudoku</h2><p class="caption">How far the graph neural network gets alone, and how it changes MAC's search when it orders the values.</p><div class="scroll" id="table-e7"></div></article>
+        <article class="panel"><h2>E8: learned difficulty</h2><p class="caption">Ridge regression on different feature sets, held-out test split.</p><div class="scroll" id="table-e8"></div></article>
+        <article class="panel"><h2>E9: Minesweeper agents</h2><div class="chart"><canvas id="chart-e9" aria-label="Win rate per agent and board"></canvas></div><div class="scroll" id="table-e9"></div></article>
+        <article class="panel"><h2>E10: the generic generator</h2><div class="scroll" id="table-e10"></div></article>
       </div>
     </section>
   </main>

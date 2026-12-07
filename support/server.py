@@ -1,6 +1,6 @@
 """FastAPI app: JSON API for the solver plus the static web UI in support/web/.
 
-Routes follow plan.md section 3.7. The handlers' logic lives in support/api.py, which the static
+Routes follow plan.md sections 3.7 and 15 (games, neural, difficulty, Minesweeper, import). The handlers' logic lives in support/api.py, which the static
 build (support/site.py) also runs in the browser. Solving runs in FastAPI's thread pool, always under a timeout.
 """
 from pathlib import Path
@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import api, benchmark
+from . import api, api_games, benchmark
 from .api import MAX_CHARS, ApiError
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -24,7 +24,7 @@ MEDIA = {
     "e4_scale.png": ROOT / "data" / "results" / "e4_scale.png",
 }
 
-Algorithm = Literal["bt", "fc", "mrv", "lcv", "mac", "mac+", "dpll"]
+Algorithm = Literal["bt", "fc", "mrv", "lcv", "mac", "mac+", "dpll", "cdcl", "nmac", "nn"]
 
 app = FastAPI(title="LogicPuzzleX", version=api.VERSION)
 
@@ -85,6 +85,114 @@ def race(request: RaceRequest) -> dict:
 @app.post("/api/generate")
 def generate(request: GenerateRequest) -> dict:
     return api.generate(request.size, request.difficulty, request.seed)
+
+
+class GameSolveRequest(BaseModel):
+    puzzle: str = Field(max_length=api_games.MAX_TEXT)
+    algorithm: str = "mac"
+    trace: bool = True
+    explain: bool = False
+    timeout: float = Field(default=10.0, gt=0, le=30)
+
+
+class GameRaceRequest(BaseModel):
+    puzzle: str = Field(max_length=api_games.MAX_TEXT)
+    algorithms: list[str] = Field(min_length=1, max_length=4)
+
+
+class PuzzleText(BaseModel):
+    puzzle: str = Field(max_length=api_games.MAX_TEXT)
+
+
+class GameGenerateRequest(BaseModel):
+    size: int | None = None
+    difficulty: Literal["easy", "medium", "hard", "extreme"] = "medium"
+    seed: int | None = None
+
+
+class HintRequest(BaseModel):
+    puzzle: str = Field(max_length=api_games.MAX_TEXT)
+    entries: dict[str, int] = {}
+
+
+class ImageRequest(BaseModel):
+    image: str = Field(max_length=api_games.MAX_IMAGE * 4 // 3 + 64)  # base64 or a data: URL
+
+
+class MinesweeperPlayRequest(BaseModel):
+    rows: int = 9
+    cols: int = 9
+    mines: int = 10
+    agent: Literal["random", "rule", "probabilistic"] = "probabilistic"
+    seed: int | None = None
+
+
+class MinesweeperAnalyzeRequest(BaseModel):
+    rows: int
+    cols: int
+    mines: int
+    revealed: dict[str, int]
+
+
+@app.get("/api/games")
+def games() -> list:
+    return api_games.games()
+
+
+@app.get("/api/games/{game_id}/puzzles")
+def game_puzzles(game_id: str, difficulty: str | None = None, size: int | None = None, limit: int = 50) -> list:
+    return _call(api_games.puzzles, game_id, difficulty, size, limit)
+
+
+@app.post("/api/games/{game_id}/solve")
+def game_solve(game_id: str, request: GameSolveRequest) -> dict:
+    return _call(api_games.solve, game_id, request.puzzle, request.algorithm, request.trace, request.explain,
+                 request.timeout)
+
+
+@app.post("/api/games/{game_id}/race")
+def game_race(game_id: str, request: GameRaceRequest) -> dict:
+    return _call(api_games.race, game_id, request.puzzle, request.algorithms)
+
+
+@app.post("/api/games/{game_id}/check")
+def game_check(game_id: str, request: PuzzleText) -> dict:
+    return _call(api_games.check, game_id, request.puzzle)
+
+
+@app.post("/api/games/{game_id}/generate")
+def game_generate(game_id: str, request: GameGenerateRequest) -> dict:
+    return _call(api_games.generate, game_id, request.size, request.difficulty, request.seed)
+
+
+@app.post("/api/games/{game_id}/hint")
+def game_hint(game_id: str, request: HintRequest) -> dict:
+    return _call(api_games.smart_hint, game_id, request.puzzle, request.entries)
+
+
+@app.post("/api/neural")
+def neural(request: PuzzleText) -> dict:
+    return _call(api_games.neural, request.puzzle)
+
+
+@app.post("/api/difficulty")
+def difficulty(request: PuzzleText) -> dict:
+    return _call(api_games.difficulty, request.puzzle)
+
+
+@app.post("/api/import")
+def import_image(request: ImageRequest) -> dict:
+    return _call(api_games.import_image, request.image)
+
+
+@app.post("/api/minesweeper/play")
+def minesweeper_play(request: MinesweeperPlayRequest) -> dict:
+    return _call(api_games.minesweeper_play, request.rows, request.cols, request.mines, request.agent, request.seed)
+
+
+@app.post("/api/minesweeper/analyze")
+def minesweeper_analyze(request: MinesweeperAnalyzeRequest) -> dict:
+    return _call(api_games.minesweeper_analyze, request.rows, request.cols, request.mines, request.revealed)
 
 
 @app.get("/api/benchmarks")

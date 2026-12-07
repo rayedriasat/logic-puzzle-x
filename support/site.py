@@ -13,8 +13,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 WEB_DIR = Path(__file__).parent / "web"
-# The modules support/api.py needs. benchmark/figures (numpy, matplotlib) and server (FastAPI) stay out.
-PY_MODULES = ["__init__", "api", "csp", "explain", "generator", "propagation", "sat", "solver", "sudoku", "trace"]
+# The modules support/api.py needs. benchmark/figures (matplotlib) and server (FastAPI) stay out;
+# neural and difficulty need numpy, which pyworker.js loads only when a request needs it.
+PY_MODULES = ["__init__", "api", "api_games", "cdcl", "csp", "difficulty", "explain", "generator", "hints", "neural",
+              "propagation", "sat", "solver", "sudoku", "trace"]
+DATA_DIRS = ["sudoku", "kakuro", "kenken", "futoshiki", "nonogram", "zebra", "models"]
 MEDIA = {
     "demo.mp4": ROOT / "others" / "demo_video.mp4",
     "poster.jpg": ROOT / "others" / "demo_poster.jpg",
@@ -40,9 +43,12 @@ def build(out: Path) -> Path:
     with zipfile.ZipFile(out / "py.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
         for module in PY_MODULES:
             bundle.write(ROOT / "support" / f"{module}.py", f"support/{module}.py")
-        for path in sorted((ROOT / "data" / "sudoku").rglob("*")):
-            if path.is_file():
-                bundle.write(path, path.relative_to(ROOT).as_posix())
+        for path in sorted((ROOT / "support" / "games").glob("*.py")):
+            bundle.write(path, path.relative_to(ROOT).as_posix())
+        for folder in DATA_DIRS:
+            for path in sorted((ROOT / "data" / folder).rglob("*")):
+                if path.is_file():
+                    bundle.write(path, path.relative_to(ROOT).as_posix())
 
     (out / "benchmarks.json").write_text(json.dumps(benchmark.summary()), encoding="utf-8")
     return out

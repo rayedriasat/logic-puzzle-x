@@ -11,6 +11,8 @@
 
 **Tagline:** *One constraint engine. Many puzzles. Watch it think.*
 
+> **Phase 2 (second half, §12–§19):** the same engine grows into a **multi-game AI playground**: seven puzzle families on one factor-graph core (Sudoku, Kakuro, KenKen, Futoshiki, Nonogram, Zebra/Einstein, Minesweeper), a clause-learning SAT solver that reaches every game through one generic CNF encoding, a **neuro-symbolic solver** (a graph neural network trained on the Sudoku factor graph guides MAC), a learned **difficulty predictor**, a probabilistic **Minesweeper agent**, natural-language **smart hints**, a screenshot **importer**, search-tree replays and a dashboard for experiments E6–E10.
+
 ### Why it stands out (and why it stays small)
 
 | Hook | What the audience sees | Why it is low effort |
@@ -293,7 +295,7 @@ logic-puzzle-x/
 │   ├── propagation.py       # forward checking, AC-3, MAC, hidden singles
 │   ├── trace.py             # event recorder + statistics
 │   ├── sudoku.py            # Sudoku ↔ CSP (any box size)
-│   ├── kakuro.py            # Kakuro ↔ CSP (sum + all-different runs)
+│   ├── games/kakuro.py      # Kakuro ↔ CSP (sum + all-different runs); Phase 2 moved every game to games/
 │   ├── sat.py               # CNF encoding + DPLL + uniqueness by entailment
 │   ├── explain.py           # human-readable deductions
 │   ├── generator.py         # unique-solution generator + difficulty grading
@@ -539,3 +541,153 @@ python main.py                   # opens http://127.0.0.1:8000
 python -m pytest -q
 ```
 Activate the venv first. There is no `pyproject.toml` (the manual asks for `requirements.txt`), so `uv run` would fall back to the system Python instead of `.venv`. Without uv: `python -m venv .venv`, activate it, then `pip install -r requirements.txt`.
+
+---
+
+# Part II: Phase 2, the second half (§12–§19)
+
+The first half (§1–§11) is done on `main`: Sudoku 4×4 to 16×16, the algorithm ladder `bt → mac+`, DPLL with uniqueness by entailment, explain mode, the generator, experiments E1–E5 and the web app. The faculty asked for more creativity and technical depth in the final phase. Phase 2 keeps the architecture (factor graph → solver → trace → replay) and widens it in three directions: **more games**, **more kinds of AI**, and **a richer playground**. Every new game is still *just a list of factors*, so the solver, tracer, replay, race, explain and generator code is shared.
+
+## 12. Phase 2 goals and research questions
+
+| ID | Question | Answered by |
+|---|---|---|
+| **RQ5 (generality)** | Does one CSP engine with one algorithm ladder solve six structurally different puzzle families, and does the ranking `bt < fc < mrv < mac ≤ mac+` hold in all of them? | E6 |
+| **RQ6 (neuro-symbolic)** | Can a graph neural network that has only seen solved Sudokus act as a value-ordering heuristic for MAC, and how does it compare to the hand-written LCV heuristic? How far does the network get *without* search? | E7 |
+| **RQ7 (learned difficulty)** | Which features predict human-rated difficulty best: clue count, solver effort, the deduction rules a human would use, or the network's uncertainty? | E8 |
+| **RQ8 (reasoning under uncertainty)** | In Minesweeper, where the puzzle is only partly visible, how much does exact probabilistic inference over the frontier CSP add to pure propagation? | E9 |
+| **RQ9 (generation)** | Can one generic "fill, dig, prove unique" generator produce unique puzzles for every family, and what does it cost? | E10 |
+
+### 12.1 Phase 2 architecture
+
+```mermaid
+flowchart LR
+  subgraph Games["support/games/"]
+    G1["sudoku · kakuro · kenken<br/>futoshiki · nonogram · zebra"]
+    MS["minesweeper<br/>(agents)"]
+  end
+  G1 -->|factors| CSP["csp.py"]
+  MS -->|count factors| CSP
+  CSP --> SOL["solver.py<br/>bt … mac+ · nmac"]
+  CSP --> CDCL["cdcl.py<br/>CNF + clause learning"]
+  NN["neural.py<br/>GNN (numpy)"] -->|value order| SOL
+  TRAIN["train_gnn.py<br/>(Kaggle T4)"] -->|weights| NN
+  SOL --> TR["trace.py"]
+  CDCL --> TR
+  TR --> H["hints.py<br/>hints + narration"]
+  SOL --> D["difficulty.py"]
+  NN --> D
+  IMG["imagein.py<br/>k-NN digits"] --> API
+  H --> API["api_games.py"]
+  D --> API
+  MS --> API
+  API --> UI["web/: arcade · neural · mines<br/>gameboard · searchtree"]
+  EXP["experiments.py<br/>E6–E10"] --> RES[("data/results")]
+  KJ["kaggle_job.py"] --> EXP
+```
+
+## 13. New games on the shared engine
+
+Each game lives in `support/games/<game>.py` and implements one small interface (`support/games/base.py`):
+
+```text
+parse(text) -> model        to_csp(model) -> CSP          layout(model) -> JSON board for the UI
+render(model, solution)     generate(size, difficulty, rng, budget) -> model     samples (data/<game>/*.txt)
+```
+
+The registry `support/games/__init__.py` maps a game id to its module. The API, the arcade tab and the experiments only talk to the registry.
+
+| Game | Variables and domains | Factors (all reuse `csp.Factor.revise`) | Generator |
+|---|---|---|---|
+| **Kakuro** | white cells, `{1..9}` | one `SumAllDiff` factor per run: sum = clue and all different; `revise` keeps digits that appear in a precomputed digit combination compatible with the current domains (light GAC) | random black/white mask → fill runs with distinct digits → clues from the fill → keep if unique |
+| **KenKen (Calcudoku)** | cells, `{1..N}` | `AllDifferent` per row/column (permutation) + one `Cage` factor per cage (`+ − × ÷` and a target) whose `revise` enumerates the cage's tuples (cages ≤ 4 cells) | random Latin square → random cage partition → operator per cage → re-split cages until unique |
+| **Futoshiki** | cells, `{1..N}` | Latin square + binary `Less` factors (`a < b`) with bounds propagation | Latin square → add random true inequalities/givens until unique → drop redundant ones |
+| **Nonogram** | cells, `{0, 1}` | one `Line` factor per row and column; `revise` is a line solver that enumerates every placement of the clue blocks compatible with the domains and keeps only supported values | random picture → clues → keep if unique (otherwise re-sample) |
+| **Zebra / Einstein** | one variable per attribute value (25), domain = house `{1..5}` | `AllDifferent` per attribute + clue factors: same house, left of, next to, at position, not same | random solution → random true clues until unique → greedily drop redundant clues; every clue has an English sentence |
+| **Minesweeper** | hidden frontier cells, `{0 = safe, 1 = mine}` | one `Count` factor per revealed number (sum of its hidden neighbours = number) + a global mine count | random boards; an agent plays them (§14.4) |
+
+Sudoku joins the registry through an adapter, so the arcade, the generic hint engine and E6 treat it like every other game.
+
+## 14. Creative AI and neuro-symbolic features
+
+### 14.1 Clause learning and one CNF for every game (`support/cdcl.py`)
+- **Generic CSP → CNF** ("support encoding"): a symbol `p(X_i = v)` per variable value; *exactly one* clauses per variable; `NotEqual`/`AllDifferent` as pairwise at-most-one; any other factor through its allowed tuples with one auxiliary symbol per tuple (`t → literals`, `p → ∨ supporting t`). Factors with too many tuples are refused, so the encoding is always exact.
+- **CDCL solver:** two watched literals, first-UIP conflict analysis, non-chronological backjumping, VSIDS-style activity, restarts (Luby). It answers the shortcut left in `generator.py`: DPLL could not prove 16×16 uniqueness; CDCL can.
+- New `--algo cdcl` for Sudoku and for every game whose factors are encodable. Its trace uses the same `A / P / B` events, so it replays and races like the CSP solvers.
+
+### 14.2 Neuro-symbolic Sudoku solver (`support/neural.py`, `support/train_gnn.py`)
+- **Model:** a *recurrent graph neural network* on the Sudoku factor graph: each cell is a node, edges are the 20 peers (its Markov blanket, §3.5). A shared message-passing step `h ← LN(h + MLP([h, mean_peers(h), x]))` runs 24 times; a linear head gives a distribution over digits for every cell. About 100k parameters.
+- **Training:** supervised on 1.5M puzzles (the E7 test puzzles excluded) and solutions from the 3-million-puzzle Kaggle dataset, on Kaggle T4 GPUs (PyTorch), loss on every step (deep supervision). Exported to `data/models/sudoku_gnn.npz`.
+- **Inference without PyTorch:** a forward pass in plain numpy (a few matrix products), so the app, the tests and the in-browser Pyodide build need no deep-learning library.
+- **Two ways to use it** (each is an `--algo` id): `nn` = network only, one forward pass, every empty cell takes its top digit (no guarantee of a correct answer; E7 also measures filling one cell per pass, which turned out worse because nearly full grids are outside the training distribution); `nmac` = MAC with the network's distribution as the value order and its confidence as the MRV tie-break (complete and sound: the symbolic part guarantees a correct answer).
+
+### 14.3 Learned difficulty predictor (`support/difficulty.py`)
+- Features per puzzle: clue count; nodes/backtracks of `mac` and `mac+`; counts of deduction rules from the explainer (naked singles, hidden singles, guesses); network uncertainty (mean entropy and share of confident cells).
+- Models: clue-count baseline, ridge regression on solver features, and ridge on all features; trained on 12k rated puzzles, 3k per bucket (Kaggle), evaluated on a held-out split with Spearman ρ and MAE. The weights are a small JSON file read with numpy.
+- Shown in the UI for any pasted puzzle ("predicted rating 3.4, hard").
+
+### 14.4 Minesweeper agent: reasoning under uncertainty (`support/games/minesweeper.py`)
+- **Rule agent:** propagation on the frontier CSP (cells that are safe or mines in every model).
+- **Probabilistic agent:** enumerate the frontier's models by backtracking (split into independent components), weight each model by the number of ways to place the remaining mines in the unseen interior, `C(cells, mines)`, and open the cell with the lowest mine probability. This is exact marginal inference on a factor graph (Vol. 3: weights → probabilities).
+- **Random agent** as the baseline. E9 measures win rates on beginner / intermediate boards.
+
+### 14.5 Natural-language smart hints (`support/hints.py`)
+- For any game and any half-filled board: first point out mistakes (cells that contradict the unique solution), otherwise run propagation from the current position and return the **simplest forced cell** with a sentence that names the constraints that eliminated the other values ("r4c2 must be 3: cage 12× rules out 1 and 2, and column 2 already has 4").
+- The same engine narrates every step of a replay in the arcade (generic explain mode for all games).
+
+### 14.6 Snap & Solve: screenshot importer (`support/imagein.py`)
+- Upload a cropped screenshot of a Sudoku; the grid is split into cells, each cell is binarized and classified by **k-nearest neighbours** against digit templates rendered from several fonts (Vol. 1: k-NN). Empty cells are detected by ink density. Pillow only (already installed with matplotlib).
+
+## 15. Interactive frontend: the AI playground
+
+| Tab | What it adds |
+|---|---|
+| **Arcade** (new) | One generic board renderer driven by `layout` JSON (cages, clue cells, inequality signs, nonogram clues, Zebra tables). Modes: **Play** (enter values, smart hints, check), **Watch** (replay any algorithm with candidate marks, step narration and a live **search-tree** drawing), **Race** (four algorithms side by side on any game), **Editor** (type or paste a custom puzzle, live validation and a uniqueness check), **Generate** |
+| **Neural** (new) | GNN confidence heat-map over the board, network-only vs `nmac` vs `mac` comparison, predicted difficulty, Snap & Solve upload |
+| **Minesweeper** (new) | Play yourself or watch an agent; every hidden cell shows its exact mine probability |
+| **Benchmarks** | E6–E10 charts and tables next to E1–E5 |
+
+All of it stays vanilla JS modules with no build step; the static GitHub Pages build runs the same Python in the browser (Pyodide loads numpy for the network).
+
+## 16. Experiments E6–E10 (Kaggle)
+
+| ID | Setup | Output |
+|---|---|---|
+| **E6** | `bt, fc, mrv, lcv, mac, mac+, cdcl` on 20 generated puzzles per game and size, 10 s timeout | `e6.csv`, `e6_games.png` (median nodes per game, log scale) |
+| **E7** | GNN accuracy (cell and whole-puzzle, one-shot and iterative) and `nmac` vs `mac` / `mac+` nodes on the rated sample | `e7.csv`, `e7_neural.png` |
+| **E8** | Difficulty models on a held-out test split | `e8.csv`, `e8_difficulty.png` |
+| **E9** | 200 games per board (beginner, intermediate, expert) × three agents | `e9.csv`, `e9_minesweeper.png` |
+| **E10** | Generator success rate, clue counts and time per game | `e10.csv` |
+
+**Compute:** the RTX 3050 laptop GPU runs only smoke tests (a few hundred training steps, unit tests). Training and every sweep run in one Kaggle kernel on T4 GPUs (`support/kaggle_job.py` packs the repo into the kernel, runs each step under a time budget, and copies results out after every step). Weights, CSVs, figures and the run log are pulled back into `data/models/` and `data/results/`.
+
+## 17. Phase 2 ownership
+
+| Member | Phase 2 ownership |
+|---|---|
+| **Rayed** (`rayedriasat`) | Plan, game interface and registry, Kakuro/KenKen/Futoshiki/Nonogram/Zebra engines, neural solver integration, API routes, arcade integration |
+| **Shihab** | CDCL and the generic CNF encoding, hint engine, GNN and difficulty training pipelines, Kaggle job and results |
+| **Rifat** | Test suites, Minesweeper agent and explainability, datasets in `data/`, experiment figures, report and docs |
+| **Sayma** | Arcade, Neural and Minesweeper tabs, UI polish, README updates |
+
+## 18. Phase 2 checklist
+
+- [x] Game interface + registry; Sudoku adapter
+- [x] Kakuro, KenKen, Futoshiki, Nonogram, Zebra (parse, CSP, layout, generator, samples)
+- [x] Minesweeper with rule, probabilistic and random agents
+- [x] CDCL + generic CNF (`--algo cdcl`) for every encodable game
+- [x] GNN training (Kaggle T4) + numpy inference + `nn` / `nmac` / `nn+`
+- [x] Difficulty predictor; smart hints; generic explanations; screenshot importer
+- [x] API: `/api/games/*`, `/api/neural/*`, `/api/minesweeper/*`, `/api/import`
+- [x] Arcade, Neural and Minesweeper tabs; search-tree view; E6–E10 in Benchmarks
+- [x] Tests for every module and route; `python -m pytest -q` green
+- [x] README, data/README, plan updated; `commit_commands.txt` for the team
+
+## 19. Phase 2 risks
+
+| Risk | Mitigation |
+|---|---|
+| Pure-Python solvers are slow on big Nonograms / Kakuros | Line factors cache placements; generated sizes stay ≤ 10×10 in the live app; bigger ones are offline |
+| The network is wrong on hard puzzles | It is only ever a *heuristic* inside `nmac`; propagation and search keep every answer correct, and E7 reports the network's own accuracy honestly |
+| Kaggle cancels a long run | Every step has a time budget and results are copied out after each step |
+| Pyodide cannot load a model or numpy | The neural routes report "unavailable" and the rest of the app works unchanged |

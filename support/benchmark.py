@@ -264,7 +264,7 @@ def run(experiment="e1", algorithms=None, limit=200, timeout=10.0, workers=None,
 
 
 def summary() -> dict:
-    """What the Benchmarks tab shows: E1 aggregated per algorithm and bucket, E2-E5 as written."""
+    """What the Benchmarks tab shows: E1 aggregated per algorithm and bucket, E2-E10 as written."""
     out = {"machine": None}
     if (RESULTS / "machine.txt").exists():
         out["machine"] = (RESULTS / "machine.txt").read_text(encoding="utf-8").strip()
@@ -272,7 +272,7 @@ def summary() -> dict:
         rows = _read("e1.csv")
         out["e1"] = [{"algo": a, "bucket": b, **_aggregate(group)} for a in ALGOS for b in GRADES
                      if (group := [r for r in rows if r["algo"] == a and r["bucket"] == b])]
-    for name in ("e2", "e3", "e4", "e5"):
+    for name in ("e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10"):
         if (RESULTS / f"{name}.csv").exists():
             out[name] = _read(f"{name}.csv")
     return out
