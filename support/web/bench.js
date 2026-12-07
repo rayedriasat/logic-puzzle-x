@@ -2,12 +2,12 @@
 import { get } from "./api.js";
 
 const $ = (id) => document.getElementById(id);
-const ALGOS = ["bt", "fc", "mrv", "lcv", "mac", "mac+", "dpll"];
+const ALGOS = ["bt", "fc", "mrv", "lcv", "mac", "mac+", "dpll", "cdcl", "nmac", "nn"];
 const BUCKETS = ["easy", "medium", "hard", "extreme"];
 // Fixed per algorithm, matching the report figures. Dark steps are chosen for the dark surface.
 const COLORS = {
-  light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6"],
-  dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9"],
+  light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#7a4fb5", "#d1495b", "#8a8987"],
+  dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#a77de0", "#e8697a", "#a3a29f"],
 };
 
 let charts = [];
@@ -60,6 +60,7 @@ function draw() {
       options: chartDefaults(),
     }));
   }
+  drawPhase2();
   if (data.e4) {
     const sizes = [...new Set(data.e4.map((r) => r.size))];
     const options = chartDefaults();
@@ -84,8 +85,73 @@ function draw() {
   }
 }
 
+function drawPhase2() {
+  if (data.e6) {
+    const games = [...new Set(data.e6.map((r) => r.game))];
+    const algos = ALGOS.filter((a) => data.e6.some((r) => r.algo === a));
+    charts.push(new Chart($("chart-e6"), {
+      type: "bar",
+      data: {
+        labels: games,
+        datasets: algos.map((a) => ({
+          label: a,
+          data: games.map((g) => Number(data.e6.find((r) => r.game === g && r.algo === a)?.median_nodes ?? NaN)),
+          backgroundColor: color(a),
+          borderRadius: 4,
+        })),
+      },
+      options: chartDefaults(),
+    }));
+  }
+  if (data.e9) {
+    const boards = [...new Set(data.e9.map((r) => r.board))];
+    const agents = [...new Set(data.e9.map((r) => r.agent))];
+    const options = chartDefaults();
+    options.scales.y = { ...options.scales.y, type: "linear", min: 0, max: 100 };
+    const palette = { random: "#8a8987", rule: "#eda100", probabilistic: "#1baf7a" };
+    charts.push(new Chart($("chart-e9"), {
+      type: "bar",
+      data: {
+        labels: boards,
+        datasets: agents.map((a) => ({
+          label: a,
+          data: boards.map((b) => 100 * Number(data.e9.find((r) => r.board === b && r.agent === a)?.win_rate ?? 0)),
+          backgroundColor: palette[a] ?? "#888",
+          borderRadius: 4,
+        })),
+      },
+      options,
+    }));
+  }
+}
+
+function renderPhase2() {
+  if (data.e6) {
+    $("table-e6").innerHTML = table(data.e6, [["game", "Game"], ["algo", "Algorithm"], ["runs", "Runs"],
+      ["median_nodes", "Median nodes"], ["median_ms", "Median ms"], ["timeout_pct", "Timeout %"]]);
+  }
+  if (data.e7) {
+    $("table-e7").innerHTML = table(data.e7, [["bucket", "Bucket"], ["puzzles", "Puzzles"], ["cell_acc", "Cell acc."],
+      ["oneshot_solved", "Solved (1 pass)"], ["iterative_solved", "Solved (iterative)"],
+      ["mac_mean_backtracks", "MAC backtracks"], ["mac+_mean_backtracks", "MAC+ backtracks"], ["nmac_mean_backtracks", "Neural MAC backtracks"],
+      ["mac_median_ms", "MAC ms"], ["nmac_median_ms", "Neural MAC ms"]]);
+  }
+  if (data.e8) {
+    $("table-e8").innerHTML = table(data.e8, [["model", "Model"], ["features", "Features"], ["train", "Train"], ["test", "Test"],
+      ["spearman", "Spearman ρ"], ["mae", "MAE"]]);
+  }
+  if (data.e9) {
+    $("table-e9").innerHTML = table(data.e9, [["board", "Board"], ["agent", "Agent"], ["games", "Games"], ["win_rate", "Win rate"],
+      ["mean_guesses", "Mean guesses"], ["median_ms", "Median ms"]]);
+  }
+  if (data.e10) {
+    $("table-e10").innerHTML = table(data.e10, [["game", "Game"], ["size", "Size"], ["runs", "Runs"], ["success", "Success"],
+      ["unique", "Unique"], ["median_clues", "Median clues"], ["median_seconds", "Median s"]]);
+  }
+}
+
 function render() {
-  const ready = data && (data.e1 || data.e3 || data.e4 || data.e5);
+  const ready = data && (data.e1 || data.e3 || data.e4 || data.e5 || data.e6 || data.e7);
   $("bench-empty").hidden = Boolean(ready);
   $("bench-body").hidden = !ready;
   if (!ready) return;
@@ -118,6 +184,7 @@ function render() {
     $("table-e5").innerHTML = table(data.e5, [["requested", "Requested"], ["puzzles", "Puzzles"], ["hit_rate", "Hit rate"],
       ["median_clues", "Median clues"], ["median_seconds", "Median seconds"], ["sat_verified_pct", "SAT verified %"]]);
   }
+  renderPhase2();
   draw();
 }
 
