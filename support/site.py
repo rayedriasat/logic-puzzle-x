@@ -19,8 +19,8 @@ PY_MODULES = ["__init__", "api", "api_games", "cdcl", "csp", "difficulty", "expl
               "propagation", "sat", "solver", "sudoku", "trace"]
 DATA_DIRS = ["sudoku", "kakuro", "kenken", "futoshiki", "nonogram", "zebra", "models"]
 MEDIA = {
-    "demo.mp4": ROOT / "others" / "demo_video.mp4",
-    "poster.jpg": ROOT / "others" / "demo_poster.jpg",
+    "demo.mp4": ROOT / "others" / "src" / "launch_video.mp4",
+    "poster.jpg": ROOT / "others" / "src" / "launch_poster.jpg",
     "e1_nodes.png": ROOT / "data" / "results" / "e1_nodes.png",
     "e4_scale.png": ROOT / "data" / "results" / "e4_scale.png",
 }

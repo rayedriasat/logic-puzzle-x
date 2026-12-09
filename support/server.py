@@ -18,8 +18,8 @@ WEB_DIR = Path(__file__).parent / "web"
 ROOT = Path(__file__).parents[1]
 # Files the landing page shows, served from where they live in the repo rather than copied into web/.
 MEDIA = {
-    "demo.mp4": ROOT / "others" / "demo_video.mp4",
-    "poster.jpg": ROOT / "others" / "demo_poster.jpg",
+    "demo.mp4": ROOT / "others" / "src" / "launch_video.mp4",
+    "poster.jpg": ROOT / "others" / "src" / "launch_poster.jpg",
     "e1_nodes.png": ROOT / "data" / "results" / "e1_nodes.png",
     "e4_scale.png": ROOT / "data" / "results" / "e4_scale.png",
 }
