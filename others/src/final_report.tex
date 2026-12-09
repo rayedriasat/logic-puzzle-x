@@ -1,0 +1,467 @@
+% Final report (8 pages, IEEE double column). Build from this folder:
+%   pdflatex final_report.tex  (twice), then copy final_report.pdf to others/Group_2_Final_report.pdf
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\graphicspath{{./screens/}{../../data/results/}}
+
+% Course header above the top margin of page 1 (the manual forbids a title page).
+\makeatletter
+\def\ps@IEEEtitlepagestyle{%
+  \def\@oddhead{\parbox[b]{\textwidth}{\centering\fontsize{7.8}{9.4}\selectfont
+    CSE 440: Artificial Intelligence (Section 1) \quad$\vert$\quad Project Group 2\\
+    Rayed Riasat Rabbi (2311649042) \;$\cdot$\; Md Shihabul Alam Shihab (2233115642) \;$\cdot$\;
+    Rifat Imtiaze Ruddro (2311474642) \;$\cdot$\; Sayma Akhter Snigdha (1620838042)}}%
+  \def\@evenhead{}\def\@oddfoot{}\def\@evenfoot{}}
+\makeatother
+
+\newcommand{\algo}[1]{\texttt{#1}}
+\newcommand{\shot}[2]{\begin{minipage}[t]{#1}\centering\includegraphics[width=\linewidth]{#2}\end{minipage}}
+
+\begin{document}
+\title{LogicPuzzleX: A Unified Constraint Satisfaction Engine for Logic Puzzles, with Clause Learning, Neural Value Ordering and Probabilistic Inference}
+\author{\IEEEauthorblockN{Rayed Riasat Rabbi, Md Shihabul Alam Shihab, Rifat Imtiaze Ruddro, Sayma Akhter Snigdha}
+\IEEEauthorblockA{Department of Electrical and Computer Engineering, North South University, Dhaka, Bangladesh}}
+\maketitle
+
+\begin{abstract}
+Logic puzzles are compact and verifiable constraint satisfaction problem (CSP) instances. We present LogicPuzzleX, a system that encodes six logic puzzle games (Sudoku from $4\times4$ to $16\times16$, Kakuro, KenKen, Futoshiki, Nonograms and the Zebra puzzle) as factor graphs and solves them with a single solving engine. The engine performs backtracking search, climbing an algorithm ladder (naive backtracking, forward checking, most-constrained-variable (MRV), least-constraining-value (LCV), maintaining arc consistency (MAC) and maintaining arc consistency with hidden singles), and additionally includes a Sudoku-specific DPLL solver and a conflict-driven clause learning (CDCL) solver for all games, both operating on CNF representations derived from the factor graph. We also describe a 101k-parameter recurrent graph neural network that learns to order the values that MAC tries, a model of rated puzzle difficulty using ridge regression, a Minesweeper agent that uses exact probability calculation for mines, a puzzle generator that produces puzzles with proved unique solutions, and a browser-based playground that shows every step of a search (including sentences and a search tree) for all games. Through ten experiments over up to 12,000 rated puzzles, we demonstrate that (1) MRV provides the largest individual improvement over forward checking (23$\times$ fewer nodes); (2) the algorithm ladder generalizes across all games without game-specific search logic; (3) the neural network cuts MAC's backtracks by 52$\times$ on easy and 3.7$\times$ on extreme rated Sudokus (while the search stays exact); (4) a combination of solver effort, deduction rules and network uncertainty correlates well with rated difficulty (Spearman $\rho=0.864$), whereas clue count has no signal ($\rho\approx0$); and (5) exact inference improves the expert Minesweeper win rate from 1.5\% to 45.5\%.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Constraint satisfaction, backtracking search, arc consistency, SAT, CDCL, graph neural networks, probabilistic inference, Sudoku.
+\end{IEEEkeywords}
+
+\section{Introduction}
+A CSP is a problem where we want to find the values of a set of variables that satisfy all constraints~\cite{aima}. Logic puzzles are very good candidates to be solved by a CSP system because they are defined by a set of rules and it is easy to tell whether a solution is correct or not. Furthermore, these puzzles usually have only one solution (when they are published). On the other hand, solving these games is NP-complete in the general case (e.g., generalized Sudoku~\cite{yato} and Nonograms~\cite{ueda}). However, a $9\times9$ Sudoku that takes a very long time to be solved using naive backtracking can be solved in a few milliseconds by a program that uses constraint propagation~\cite{simonis,norvig}. All of this makes these games good candidates for our AI course.
+
+For our final project we had to build an AI system that could solve logic puzzles (Sudoku, Kakuro, etc.) using the techniques we learned during the semester (constraint satisfaction, backtracking, constraint propagation, etc.). We developed LogicPuzzleX, which is based on the idea that all logic games are just a list of factors. This allows us to use a single representation (factor graphs) for all games, and consequently a single search engine, a single set of propagators, a single SAT encoder, a single tracer, and a single UI. Also, the project lets us measure the impact of each AI technique the same way on all the games implemented. The project was divided in two phases. For the first phase (submitted at the project update) we built the Sudoku track and the logic track. For the second phase we added five more kinds of games and four other AI components besides the search. The contributions are:
+\begin{itemize}
+\item A factor-graph CSP engine with a seven-rung algorithm ladder, DPLL and CDCL, applied without game-specific search code to six puzzle families (Sections~\ref{sec:model}--\ref{sec:sat}).
+\item A neuro-symbolic solver: a recurrent graph neural network (GNN), trained on 1.5 million puzzles, supplies MAC's value order while propagation keeps the answer exact (Section~\ref{sec:gnn}).
+\item A learned difficulty model, an exact-inference Minesweeper agent, a unique-puzzle generator for every game, and natural-language hints (Sections~\ref{sec:difficulty}--\ref{sec:gen}).
+\item Ten reproducible experiments (E1--E10) that answer nine research questions, and an interactive web playground that makes each experiment visible (Sections~\ref{sec:setup}--\ref{sec:app}).
+\end{itemize}
+
+\noindent The research questions are: \textbf{RQ1} how much each technique cuts search effort; \textbf{RQ2} whether effort predicts rated difficulty; \textbf{RQ3} how binary, global and CNF formulations compare; \textbf{RQ4} how the engine scales from $4\times4$ to $16\times16$; \textbf{RQ5} whether the ladder generalizes across puzzle families; \textbf{RQ6} whether a GNN can guide exact search; \textbf{RQ7} which features predict difficulty; \textbf{RQ8} what exact inference adds under partial observability; and \textbf{RQ9} whether one generator yields unique puzzles for every family.
+
+\section{Background and Related Work}
+\textbf{Search and propagation.} Backtracking search is a simple algorithm to find a solution by assigning one variable at a time and undoing an assignment on failure~\cite{aima}. Haralick and Elliott~\cite{haralick} showed that simple look-ahead techniques such as forward checking and choosing the most constrained variable first reduce the size of the search tree by several orders of magnitude. Mackworth's AC-3 algorithm~\cite{mackworth} enforces arc consistency in binary constraints, and MAC maintains arc consistency after each assignment. Global constraints such as AllDifferent allow for stronger filtering than decomposing them into binary constraints~\cite{regin}. Simonis~\cite{simonis} compares different propagation schemes on Sudoku and shows that most published Sudoku puzzles can be solved with little or no search, given strong enough propagation.
+
+\textbf{Logic.} Sudoku can also be encoded into a set of clauses in conjunctive normal form (CNF) and solved with a DPLL based algorithm~\cite{dpll}. Lynce and Ouaknine~\cite{lynce} study the minimal and extended encodings of Sudoku and how much of it unit propagation alone can solve. Modern SAT solvers use a number of enhancements such as clause learning with non-chronological backjumping~\cite{grasp}, two watched literals and variable activities for choosing the branching literal~\cite{chaff}, and restarts~\cite{luby}.
+
+\textbf{Learning.} Palm et al.~\cite{palm} show that Sudoku can be solved with a recurrent relational network where the cells that belong to the same unit exchange messages. Their approach belongs to a family of message passing algorithms on graphs~\cite{gilmer}. Pelánek~\cite{pelanek} studies methods for rating Sudoku puzzles and shows that the number of clues is a weak indicator of the difficulty of the puzzle compared with measures of the solving process. It is known that checking the consistency of a Minesweeper puzzle is NP-complete~\cite{kaye}. Studholme~\cite{studholme} models it as a CSP.
+
+\textbf{Our position.} Most of the previous work solves a single puzzle with a specific method. On the contrary, we use a fixed method to solve a variety of puzzles. We also use different methods such as search, logic, learning and probability within a single solving engine and we can replay each step of the solving process.
+
+\section{Method}
+\subsection{Puzzles as factor graphs}\label{sec:model}
+Following the course notes~\cite{notes}, a puzzle is a factor graph with variables $X_1,\dots,X_n$, finite domains $D_i$, and factors $f_j$ that each depend on a subset of the variables and return 0 or 1. A complete assignment $x$ is a solution when
+\begin{equation}
+  \mathrm{weight}(x)=\prod_{j=1}^{m} f_j(x)=1 .
+\end{equation}
+Givens are fixed by conditioning before search. During search, a partial assignment $x$ may be extended with $X_i=v$ only if every factor in $D(x,X_i)$, the factors that become fully assigned, stays satisfied:
+\begin{equation}
+  \delta(x,X_i,v)=\prod_{f\in D(x,X_i)} f\bigl(x\cup\{X_i{:}v\}\bigr)=1 .
+\end{equation}
+A $9\times9$ Sudoku is a constraint satisfaction problem where each cell has exactly one variable (81 in all), and there are either 810 binary ``not-equal'' factors or 27 global AllDifferent factors. The 20 peers of a cell are simply its Markov blanket. Each factor needs a method \texttt{revise} that removes values from the domain of its variables if the value is not supported by the factor. Once all this is in place, adding a new game just requires adding a parser, a list of factors, and a board layout (Table~\ref{tab:games}).
+
+\begin{table}[t]
+\caption{Six puzzle families (and Minesweeper) as factor graphs}
+\label{tab:games}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Game & Variables: domain & Factors (how \texttt{revise} prunes) \\
+\midrule
+Sudoku & cells: $1..N$ & AllDiff per row, column, box \\
+Kakuro & white cells: $1..9$ & sum+AllDiff per run (digit sets) \\
+KenKen & cells: $1..N$ & Latin square + cage (tuples) \\
+Futoshiki & cells: $1..N$ & Latin square + ``$<$'' (bounds) \\
+Nonogram & cells: $\{0,1\}$ & line per row/column (placements) \\
+Zebra & attr.\ values: house & AllDiff per attribute + clues \\
+Minesweeper & hidden cells: $\{0,1\}$ & count per revealed number \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{One search, one ladder}\label{sec:ladder}
+All the rungs of the ladder (Table~\ref{tab:ladder}) are implemented with a single recursive search procedure that can be customised to select a variable using a particular order, select a value using a particular order, and use a particular inference step. The variable ordering MRV picks the variable with the fewest remaining values, with a tie break using degree~\cite{haralick}. The value ordering LCV tries first the value that removes the fewest options from neighbours~\cite{aima}. The inference methods are AC-3 after every assignment~\cite{mackworth}, implemented using the \texttt{revise} methods of each factor, which enforces MAC, and MAC+ which further uses the rule that if a value has only one place it can go in a unit (e.g., a row, column or box) then it must go there, also known as a hidden single~\cite{simonis}. The search procedure records what it does in a list of events (assign, prune, backtrack) that is then used by the UI to show and describe what it has done. Algorithm~\ref{alg:search} gives the pseudo-code for the search procedure and shows where the different steps (\textsc{SelectVar}, \textsc{OrderValues}, \textsc{Infer}) can be plugged in.
+
+\begin{algorithm}[t]
+\caption{One backtracking search for every rung and game}
+\label{alg:search}
+\footnotesize
+\begin{algorithmic}[1]
+\Function{Backtrack}{$x$, \textit{Dom}}
+  \If{$x$ is complete} \Return $x$ \EndIf
+  \State $X_i \gets$ \Call{SelectVar}{$x$, \textit{Dom}} \Comment{static, MRV, MRV+GNN}
+  \For{$v \in$ \Call{OrderValues}{$X_i$, \textit{Dom}}} \Comment{asc., LCV, GNN}
+    \If{$\delta(x, X_i, v) = 1$} \Comment{dependent factors hold}
+      \State $\textit{Dom}' \gets$ \Call{Infer}{$x \cup \{X_i{:}v\}$, \textit{Dom}} \Comment{FC, AC-3}
+      \If{no domain in $\textit{Dom}'$ is empty}
+        \State $r \gets$ \Call{Backtrack}{$x \cup \{X_i{:}v\}$, $\textit{Dom}'$}
+        \If{$r \neq$ failure} \Return $r$ \EndIf
+      \EndIf
+    \EndIf
+  \EndFor
+  \State \Return failure \Comment{a backtrack event}
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\begin{table}[t]
+\caption{The algorithm ladder (one search; rungs differ only in heuristics)}
+\label{tab:ladder}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+ID & Variable order & Value order & Inference \\
+\midrule
+\algo{bt}   & static          & ascending  & none \\
+\algo{fc}   & static          & ascending  & forward checking~\cite{haralick} \\
+\algo{mrv}  & MRV, degree     & ascending  & forward checking \\
+\algo{lcv}  & MRV, degree     & LCV        & forward checking \\
+\algo{mac}  & MRV, degree     & LCV        & AC-3~\cite{mackworth} \\
+\algo{mac+} & MRV, degree     & LCV        & AC-3 + hidden singles~\cite{simonis} \\
+\algo{nmac} & MRV, GNN tie-break & GNN belief & AC-3 \\
+\algo{dpll} & shortest clause & true first & unit propagation~\cite{dpll} \\
+\algo{cdcl} & activity        & ---        & unit prop.\ + learning~\cite{grasp} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Logic: CNF, DPLL, CDCL and uniqueness}\label{sec:sat}
+The Sudoku encodings use one symbol $p_{r,c,v}$ for each cell/digit combination (729 for $9\times9$) and 11,745 clauses, and the extended encoding adds in a set of 243 redundant clauses~\cite{lynce}. For the other games, we use a generic ``support'' encoding of a factor graph into CNF: we use a set of exactly-one clauses for each variable, a set of pairwise not-both clauses for each not-equal or AllDifferent factor, and one auxiliary symbol for each allowed tuple of each other factor. Our CDCL solver uses two watched literals, activity-based decision selection~\cite{chaff}, first-UIP clause learning with backjumping~\cite{grasp}, and Luby's sequence for restarts~\cite{luby}. A found solution $s$ is unique exactly when
+\begin{equation}
+  \mathrm{KB}\cup\{\neg s\}\ \text{is unsatisfiable}\iff \mathrm{KB}\models s ,
+\end{equation}
+where $\neg s$ is one clause that forbids $s$. The generator and the editor use this entailment test as a proof of uniqueness.
+
+\subsection{Neuro-symbolic Sudoku}\label{sec:gnn}
+The GNN runs on the Sudoku factor graph itself (Fig.~\ref{fig:arch}). Each cell $i$ starts from an embedding $e_i=W_e\,\mathrm{onehot}(x_i)$ of its given digit (or ``empty''), $h_i^{(0)}=e_i$. In each of $T=24$ shared rounds, a cell averages the states of the other cells in its row, column and box,
+\begin{equation}
+  m_i^{u}=\frac{1}{N-1}\sum_{j\in u(i),\,j\neq i} h_j^{(t)},\quad u\in\{\text{row},\text{col},\text{box}\},
+\end{equation}
+and updates with a residual MLP and layer normalization~\cite{layernorm}:
+\begin{align}
+  z_i^{(t)}&=\bigl[h_i^{(t)};\,m_i^{\text{row}};\,m_i^{\text{col}};\,m_i^{\text{box}};\,e_i\bigr],\\
+  h_i^{(t+1)}&=\mathrm{LN}\bigl(h_i^{(t)}+W_2\,\mathrm{ReLU}(W_1 z_i^{(t)})\bigr).
+\end{align}
+A linear head outputs a distribution $p_i=\mathrm{softmax}(W_o h_i)$ over the digits. We train it using cross-entropy loss averaged across rounds (deep supervision), as in recurrent relational networks~\cite{palm}. With hidden size 128 it is a small network with only 101,385 parameters. We trained it using PyTorch~\cite{pytorch} and AdamW~\cite{adamw} (learning rate $2\times10^{-3}$, cosine decay over a 120-minute budget, batch 512) on 1.5 million puzzles from a public, rated data set~\cite{radcliffe}, excluding all E7 test puzzles. It trained on a Kaggle T4 GPU for 26,041 steps to 95.0\% cell accuracy, and 78.0\% whole-puzzle accuracy on a validation split held out from the training data. We re-implemented inference for this network in NumPy~\cite{numpy} so that we don't have to load a deep learning library for either the app or the in-browser build.
+
+We use the network in two ways. Network only (\algo{nn}): fill in every empty cell with the top digit from the network in one pass; there is no guarantee it will solve the puzzle. Neural MAC (\algo{nmac}): run MAC, but instead of ordering the values by LCV, order them according to the network's output $p_i$. Furthermore, use the network's confidence for MRV to break ties. Since propagation and backtracking are the same, this is still a sound and complete solver.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, rounded corners=1.5pt, minimum width=13mm, minimum height=7mm, inner sep=1.5pt,
+                align=center, font=\fontsize{6.4}{7.4}\selectfont},
+    arrow/.style={-{Stealth[length=1.5mm]}, thin}, node distance=2.6mm]
+  \node[box] (games) {\texttt{games/}\\six parsers};
+  \node[box, right=of games] (csp) {\texttt{csp.py}\\factor graph};
+  \node[box, right=of csp, yshift=6mm] (solver) {\texttt{solver.py}\\ladder};
+  \node[box, right=of csp, yshift=-6mm] (cdcl) {\texttt{sat/cdcl}\\CNF};
+  \node[box, above=of solver] (nn) {\texttt{neural.py}\\GNN};
+  \node[box, right=of solver, yshift=-6mm] (trace) {\texttt{trace.py}\\events};
+  \node[box, right=of trace] (ui) {\texttt{web/}\\replay UI};
+  \node[box, below=of cdcl] (ms) {\texttt{minesweeper}\\exact marginals};
+  \node[box, right=of ms] (hint) {\texttt{hints.py}\\narration};
+  \draw[arrow] (games) -- (csp); \draw[arrow] (csp) -- (solver); \draw[arrow] (csp) -- (cdcl);
+  \draw[arrow] (nn) -- node[right, font=\tiny]{value order} (solver);
+  \draw[arrow] (solver) -- (trace); \draw[arrow] (cdcl) -- (trace); \draw[arrow] (trace) -- (ui);
+  \draw[arrow] (csp.south) |- (ms.west); \draw[arrow] (trace) |- (hint.north east);
+\end{tikzpicture}
+\caption{Architecture. Every game compiles to one factor graph; every solver emits one event stream, which drives the replay, the narration and the search tree.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Learned difficulty and smart hints}\label{sec:difficulty}
+We took each puzzle, solved it, and measured the number of clues, the number of nodes and backtracks for MAC and MAC+, the number of each deduction rule the explainer used (naked singles, hidden singles, and guesses), and the uncertainty of the network (both average entropy of the empty cells and the fraction of cells with confidence above 0.9). Then, we used ridge regression~\cite{ridge} on these standardized features, $\hat w=\arg\min_w\lVert y-Xw\rVert^2+\lambda\lVert w\rVert^2$ with $\lambda=1$, to predict the rating on this dataset. Given a game and a half-filled board, the hint engine first checks for cells which are contradicting the unique solution for this puzzle. If none exist, it propagates from the position of the player, and reports the first cell which becomes forced in this propagation, along with the factors which removed the other values from its domain.
+
+\subsection{Minesweeper: exact inference on a partly visible graph}\label{sec:mines}
+Hidden cells next to revealed numbers are binary variables, and each number is a count factor. The rule agent opens only cells that propagation proves safe. The probabilistic agent enumerates every model $\mathbf{m}$ of the frontier (per independent component) and weights it by the number of ways to place the remaining $R$ mines among the $U$ unconstrained interior cells:
+\begin{equation}
+  P(c\ \text{is a mine})=\frac{\sum_{\mathbf m}\, m_c\binom{U}{R-|\mathbf m|}}{\sum_{\mathbf m}\binom{U}{R-|\mathbf m|}} ,
+\end{equation}
+and opens the cell with the lowest probability. A random agent is the baseline.
+
+\subsection{Generation and screenshot import}\label{sec:gen}
+The generator works by filling a random complete solution, then removing clues from it while the solution stays unique. The generator uses a solver which has a limit of finding two solutions, and generates puzzles which it can solve uniquely. It grades the puzzle according to what it takes to solve (AC-3 alone, AC-3 and hidden singles, or search), and also proves the uniqueness via entailment. Kakuro is a little harder, since a random fill will almost never have a unique completion, so the generator uses local search to repair the fill. And finally, Snap \& Solve can read in a screenshot of a Sudoku, binarizing the image with Otsu's method~\cite{otsu}, detecting empty cells according to ink density, and classifying digits with 3-nearest neighbours~\cite{knn} to templates rendered from different fonts.
+
+\begin{figure*}[t]
+\centering
+\shot{0.325\textwidth}{c_07_kakuro_watch.png}\hfill
+\shot{0.325\textwidth}{c_08_kenken_hint.png}\hfill
+\shot{0.325\textwidth}{c_09_nonogram_watch.png}\\[3pt]
+\makebox[0.325\textwidth]{\footnotesize (a) Kakuro, forward checking replay}\hfill
+\makebox[0.325\textwidth]{\footnotesize (b) KenKen, smart hint}\hfill
+\makebox[0.325\textwidth]{\footnotesize (c) Nonogram, replay and search tree}\\[4pt]
+\shot{0.325\textwidth}{c_11_futoshiki_race.png}\hfill
+\shot{0.325\textwidth}{c_13_neural.png}\hfill
+\shot{0.325\textwidth}{c_14_mines_probs.png}\\[3pt]
+\makebox[0.325\textwidth]{\footnotesize (d) Futoshiki, four-algorithm race}\hfill
+\makebox[0.325\textwidth]{\footnotesize (e) GNN confidence and solver comparison}\hfill
+\makebox[0.325\textwidth]{\footnotesize (f) Minesweeper, exact mine probabilities}
+\caption{The Arcade, Neural and Minesweeper tabs of the running app (real screenshots). (a) Forward checking on a hard $7\times7$ Kakuro, paused mid-replay; the search tree on the right draws the path to the solution in green and 1,096 dead ends in red. (b) On a $6\times6$ KenKen the hint names the forced cell and the cage that forces it. (c) A $10\times10$ Nonogram. (d) One $6\times6$ Futoshiki replayed at one event rate: MAC finishes first with 28 nodes and no backtracks, while naive backtracking, still running, has passed 5,000 nodes. (e) Cell shading is the network's confidence; the table compares MAC, MAC+, Neural MAC and the network alone on the same puzzle. (f) Green cells are safe in every consistent layout, red cells are certain mines, and the numbers are mine probabilities in percent.}
+\label{fig:arcade}
+\end{figure*}
+
+\section{Experimental Setup}\label{sec:setup}
+\textbf{Data.} For the rated puzzles, we use a publicly available dataset which contains 3 million Sudoku puzzles along with their difficulty ratings computed by an automatic Sudoku solver (CC0)~\cite{radcliffe}. In E1--E3 and E7 we fix a sample of 1000 rated Sudoku puzzles, and we split the sample into four buckets: easy, medium, hard, and extreme, with 250 puzzles in each bucket. In the experiment on difficulty ratings (E8), we use a larger set of 12,000 different puzzles (3,000 per bucket) split 80/20 into a training and test set. In the experiment on scaling to larger sizes (E4), we generate and use puzzles of all sizes (10 at $4\times4$, 12 at $6\times6$, 40 at $9\times9$, 8 at $16\times16$). In the experiment across games (E6), we use a sample of 20 puzzles per game which can be found in the repository and which were generated using our generator. In the experiment on solving Minesweeper (E9), we play 200 games for each board and agent.
+
+\textbf{Protocol.} Each run is limited to 10\,s. We report the median number of search nodes explored (assignments that passed $\delta$), the median number of backtracks performed, and the median time taken (times are the median of 3 runs). We also count the number of search nodes explored for runs that exceed the time limit, which means the reported numbers for naive backtracking and forward checking are actually lower bounds. E1--E6, E9 and E10 were run in a 4-vCPU Kaggle session, and the experiments on training the neural network, on the network itself (E7) and on difficulty ratings (E8) were run in a Kaggle session with a T4 GPU. Note that the times are not necessarily small, since our implementation is purely in Python, but the times are useful for comparing the relative performance of the different techniques. Each experiment can be run using one command (\texttt{python main.py bench --exp e1}--\texttt{e10}), and the resulting raw data (CSV files, figures, and logs of all the runs) can be found in the repository.
+
+\section{Results}\label{sec:results}
+\subsection{RQ1--RQ2: what each technique buys}
+Table~\ref{tab:e1} and Fig.~\ref{fig:e1} summarize E1. MRV is the biggest win, reducing the number of nodes explored 23$\times$ relative to forward checking (paired median), far more than any other individual step, none of which reaches 3$\times$. LCV on the other hand doesn't provide any benefit at all when solving Sudoku problems (paired median 1.00$\times$). Maintaining Arc Consistency reduces the number of nodes explored by a factor of two, but doesn't improve the solving time (in fact it runs slower than MRV, 44 against 27\,ms), probably due to the overhead of running AC-3 at every step of the search. What really pays off is looking for hidden singles, making the MAC+ configuration the fastest (median 24\,ms, slowest puzzle 67\,ms) and able to solve all easy instances and 42\%, 33\% and 18\% of the medium, hard and extreme instances without using backtracking at all. By comparison, the naive backtracking solver times out on a third (33\%) of the problems, with about an equal proportion in each difficulty bucket (30--36\%), so the failure rate is not tightly correlated with problem difficulty. The correlation improves from $\rho=0.118$ (naive backtracking) to $\rho=0.475$ (MAC+), as measured by rank correlation between problem rating and number of nodes explored; effort predicts difficulty, but imperfectly.
+
+\begin{table}[t]
+\caption{E1: median effort on 1000 rated $9\times9$ puzzles}
+\label{tab:e1}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ID & Nodes & Time (ms) & Timed out & $\rho$ (rating) \\
+\midrule
+\algo{bt}   & 17,890 & 4,185 & 32.9\% & 0.118 \\
+\algo{fc}   & 5,446  & 406   & 2.3\%  & 0.154 \\
+\algo{mrv}  & 210    & 27    & 0\%    & 0.337 \\
+\algo{lcv}  & 219    & 30    & 0\%    & 0.327 \\
+\algo{mac}  & 113    & 44    & 0\%    & 0.308 \\
+\algo{mac+} & \textbf{58} & \textbf{24} & 0\% & \textbf{0.475} \\
+\algo{dpll} & 448    & 103   & 0\%    & 0.263 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{e1_nodes.png}
+\caption{E1: search nodes per algorithm in each rating bucket (log scale). Propagation flattens the effort; \algo{mac+} stays near the 58-node floor in every bucket.}
+\label{fig:e1}
+\end{figure}
+
+\subsection{RQ3--RQ4: formulation and scale}
+The global AllDifferent factors lead to a search with the same number of nodes for MAC as with the 810 binary factors (124 median nodes), but solving time is halved (49 to 24\,ms). In CNF the 243 redundant clauses of the extended encoding reduced the number of nodes explored by DPLL by a factor of 6 (441 to 73), and the solving time by a factor of 3 (108 to 34\,ms), consistent with the observation that stronger encodings let unit propagation do more of the work~\cite{lynce}. All algorithms are able to solve the standard $9\times9$ puzzles, except for the naive backtrack search, which times out on some of them (12.5\%). Only the strongest rung, MAC+, is able to solve the largest $16\times16$ grids (median 208\,ms), as the other six time out on all 8 puzzles. For the largest grids, DPLL is not able to prove the uniqueness of the solution within the allowed time, while CDCL needs about 0.1\,s per puzzle (Fig.~\ref{fig:e4}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.68\columnwidth]{e4_scale.png}
+\caption{E4: median solve time against grid size (log scale). A hollow point marks a median run that hit the 10\,s limit. Only \algo{mac+} grows gently enough to finish $16\times16$.}
+\label{fig:e4}
+\end{figure}
+
+\subsection{RQ5: one engine, every game}
+In E6 (Table~\ref{tab:e6}, Fig.~\ref{fig:e6}) we ran the ladder on each game, without using any game-specific search. The ranking given above holds more generally: naive backtracking times out for between a third and half of the puzzles in four of the games; the median number of MAC nodes is small (16 to 64) for all of the games except Sudoku, whose sample includes $16\times16$ grids; only MAC+ and CDCL finish all of the puzzles. The ladder is not monotone everywhere: for Kakuro MRV is worse than forward checking (226 against 68 median nodes). We do not know why choosing the variable with the smallest domain is not always the best choice for Kakuro. The number of nodes is the same (64) for all propagating algorithms for Nonogram, because the line factors decide most of the cells before any choice is made.
+
+\begin{table}[t]
+\caption{E6: median search nodes per game (20 puzzles each; in parentheses, share timed out)}
+\label{tab:e6}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Game & \algo{bt} & \algo{fc} & \algo{mrv} & \algo{mac} & \algo{mac+} & \algo{cdcl} \\
+\midrule
+Sudoku    & 4,585 (45\%) & 2,758 (40\%) & 560 (40\%) & 216 (40\%) & 105 & 86 \\
+Kakuro    & 17,052 (35\%) & 68 & 226 & 16 & 16 & 16 \\
+KenKen    & 2,226 & 74 & 88 & 25 & 25 & 25 \\
+Futoshiki & 47,092 (35\%) & 51 & 38 & 21 & 20 & 20 \\
+Nonogram  & 170,038 (50\%) & 100 & 64 & 64 & 64 & 64 \\
+Zebra     & 464 & 92 & 32 & 20 & 20 & 22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{e6_games.png}
+\caption{E6: median nodes per game and algorithm (log scale). The same seven solvers, unchanged, run on all six families.}
+\label{fig:e6}
+\end{figure}
+
+\subsection{RQ6: does the network help exact search?}
+Table~\ref{tab:e7} and Fig.~\ref{fig:e7} report E7: we try out our neural net on the 1000 rated puzzles, which are not in the training set. The net is quite accurate for the easier puzzles, solving almost all of them (99.2\%) in a single forward pass, and less accurate for the more difficult puzzles, solving under a third of the extreme puzzles (30.4\%). Using this as the value ordering for MAC is very useful, decreasing the mean backtrack count dramatically for easy puzzles (69.8 to 1.3, 52$\times$), and substantially for all others (149.5 to 40.4 on extreme ones, 3.7$\times$). Neural MAC solves all 1000 puzzles, though this is required by its construction. Hidden singles (MAC+) still backtrack less often than Neural MAC, and MAC+ is still faster (median 27--30\,ms against 38--40\,ms). Our neural net is a good replacement for LCV, but not for stronger constraint propagation techniques. Interestingly, we tried repeatedly filling in a cell and running the neural net until the puzzle was solved, and found that it only solved a small number of puzzles (1.6--8.4\%). This is much worse than running the net only once, which we think is because we never had almost complete grids in our training set, since the puzzles in our dataset all had a large number of empty cells (50+). In fact, when we tested our neural net on grids with only one empty cell, we found that its accuracy for some digits (4 and 6) was zero. It should be possible to fix this by training the net on partially completed grids.
+
+\begin{table}[t]
+\caption{E7: the GNN alone and as MAC's value order (1000 unseen puzzles; backtracks are means)}
+\label{tab:e7}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Network alone} & \multicolumn{3}{c}{Backtracks} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Bucket & Cells & Puzzle & Iter. & \algo{mac} & \algo{mac+} & \algo{nmac} \\
+\midrule
+Easy    & 99.9\% & 99.2\% & 1.6\% & 69.8  & 0.0  & 1.3 \\
+Medium  & 94.6\% & 74.8\% & 6.0\% & 81.9  & 1.6  & 4.9 \\
+Hard    & 88.6\% & 51.2\% & 8.4\% & 106.9 & 4.5  & 12.1 \\
+Extreme & 82.6\% & 30.4\% & 8.0\% & 149.5 & 10.8 & 40.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{e7_neural.png}
+\caption{E7: the network's accuracy alone (left) and mean backtracks of MAC, MAC+ and Neural MAC (right, log scale) per rating bucket.}
+\label{fig:e7}
+\end{figure}
+
+\subsection{RQ7: what predicts difficulty?}
+As can be seen in Table~\ref{tab:e8} and Fig.~\ref{fig:e8}, the number of clues of the 2,400 held-out puzzles does not hold any information ($\rho=-0.002$), consistent with Pelánek's survey~\cite{pelanek}. If only the uncertainty of the neural network is considered, the correlation is better ($\rho=0.705$) than just looking at the amount of effort the solver needed to solve the puzzle ($\rho=0.635$). Including also what kind of deduction rules the solver would need to use if it was a person solving the puzzle, i.e., naked and hidden singles or even guesses, further improves the score ($\rho=0.802$). Considering all features together gives the best correlation ($\rho=0.864$) and mean absolute error (0.79) on the 0--8.5 rating scale, which was obtained using an automated solver, and not by timing human players, so this measures agreement with that rating.
+
+\begin{table}[t]
+\caption{E8: ridge models for the difficulty rating (held-out 20\%)}
+\label{tab:e8}
+\centering\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Features & \# & Spearman $\rho$ & MAE \\
+\midrule
+Clue count & 1 & $-0.002$ & 1.46 \\
+Network uncertainty + clues & 3 & 0.705 & 1.01 \\
+Solver effort + clues & 5 & 0.635 & 1.10 \\
+Solver effort + deduction rules & 8 & 0.802 & 0.93 \\
+All & 10 & \textbf{0.864} & \textbf{0.79} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{e8_difficulty.png}
+\caption{E8: test-set $\rho$ per feature set (left) and predicted against dataset rating for the full model (right).}
+\label{fig:e8}
+\end{figure}
+
+\subsection{RQ8: reasoning under uncertainty}
+Note in Table~\ref{tab:e9} that the random agent never wins: getting the marginals exactly right is very important when guessing cannot be avoided. On expert boards, the rule agent needs to guess 3.7 times in every game, and loses almost every time (1.5\% wins). By contrast, the probabilistic agent guesses less often (2.7 times) and only in the least dangerous cells, and wins 45.5\% of games, 30 times as often. This comes at a price: the probabilistic agent's exact enumeration takes a median 13.9\,s per expert game, coded in pure Python.
+
+
+\begin{table}[t]
+\caption{E9: Minesweeper win rate (200 games each; mean guesses per game in parentheses)}
+\label{tab:e9}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Board & Random & Rule & Probabilistic \\
+\midrule
+Beginner $9\times9$, 10 mines      & 0\% (2.9) & 78.5\% (0.7) & \textbf{94.5\%} (0.1) \\
+Intermediate $16\times16$, 40 & 0\% (4.1) & 49.5\% (1.9) & \textbf{85.5\%} (0.4) \\
+Expert $16\times30$, 99      & 0\% (4.8) & 1.5\% (3.7)  & \textbf{45.5\%} (2.7) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ9: one generator for every game}
+The generator works for Sudoku and it always produces the right grade for easy, medium and hard requests and mostly (67\%) for extreme ones (the misses are hard puzzles instead). All 400 produced Sudoku puzzles are proven to have a unique solution, which takes a median 0.5--1.9\,s for easy, medium and hard grades and longer (16.6\,s) for the extreme grade. All KenKen, Futoshiki, Nonogram and Zebra puzzles (6 runs per size) are also proven to have a unique solution, in under 0.6\,s (median). For Kakuro, the generator has to repair the fill, which takes a median 11\,s for the $5\times5$ and $6\times6$ grids and 23\,s for $7\times7$; for $8\times8$ it takes too long in half of the runs (3 of 6 exceed the 60\,s budget).
+
+\section{The AI Playground}\label{sec:app}
+\begin{figure*}[t]
+\centering
+\shot{0.245\textwidth}{c_03_watch_mac.png}\hfill
+\shot{0.245\textwidth}{c_05_explain.png}\hfill
+\shot{0.245\textwidth}{c_02_play_hint.png}\hfill
+\shot{0.245\textwidth}{c_06_generate.png}\\[3pt]
+\makebox[0.245\textwidth]{\footnotesize (a) Watch it think (MAC)}\hfill
+\makebox[0.245\textwidth]{\footnotesize (b) Explain, step by step}\hfill
+\makebox[0.245\textwidth]{\footnotesize (c) Play with live checks}\hfill
+\makebox[0.245\textwidth]{\footnotesize (d) Generate a unique puzzle}\\[4pt]
+\hfill\shot{0.4\textwidth}{c_04_race.png}\hfill
+\shot{0.4\textwidth}{15_bench.png}\hfill\null\\[3pt]
+\hfill\makebox[0.4\textwidth]{\footnotesize (e) Race: naive, FC, MRV and MAC on one hard puzzle}\hfill
+\makebox[0.4\textwidth]{\footnotesize (f) Benchmarks: E1--E10 charts and tables in the app}\hfill\null
+\caption{The Sudoku tabs of the running app (real screenshots). (a) A replay paused part-way, with candidate marks, live counters and the event log; SAT then proves the solution unique. (b) Each assignment is explained as a rule (here a naked single). (c) After every move the app checks that the board is still solvable; the hint says when no simple rule applies and search is needed. (d) A generated hard puzzle with its uniqueness proof, $\mathrm{KB}\cup\{\neg s\}$ unsatisfiable.}
+\label{fig:sudoku}
+\end{figure*}
+
+Every experiment can be watched in the playground (Figs.~\ref{fig:arcade} and~\ref{fig:sudoku}). To understand how a solver works, \emph{Watch it think} replays any solver on any game using play, pause, step and scrub controls. Watch the candidate marks shrink as propagation takes place, see an explanation for each step as a sentence (``r6c7 = 6: every other digit is ruled out for this cell''), and visualise the search tree to see where the solver went down dead ends. To compare the effect of switching on MRV or MAC, \emph{Race} replays four solvers at the same event rate. To play the game, the app checks after each move that the board is still solvable and provides smart hints. The \emph{Editor} parses a typed puzzle, counts the number of solutions and grades the puzzle. The \emph{Neural} tab shows a heat map of the neural network confidence for each cell and allows one to compare MAC, MAC+ and Neural MAC with the neural network alone; it also predicts the rating of the puzzle and allows one to import screenshots of Sudoku puzzles. The \emph{Minesweeper} tab shows the exact probability of each hidden cell to contain a mine and allows one to play the game with the agents. Finally the \emph{Benchmarks} tab shows visualisations of every experiment (E1--E10), based on the result files.
+
+The app can be launched in two different ways: by running the main script (\texttt{python main.py}), which starts a FastAPI~\cite{fastapi} server and opens the app; and as a static page where the same Python modules are executed in the browser of the visitor using Pyodide~\cite{pyodide} (WebAssembly) in Web Workers, which is the version published on GitHub Pages, with no server to maintain. 354 automated tests (pytest) are run at each push to the repo to ensure that all the solvers agree with each other, that the CDCL solver agrees with brute force, and that all the parsers, generators, API, hints and trained models work properly.
+
+\section{Discussion and Limitations}
+There are three main takeaways from this work. First, \emph{problem representation is a powerful tool}. Once the problem is framed in the right representation (factor graphs with domain pruning factors), we can use very generic search algorithms to solve the problem. Incorporating a new puzzle type simply requires writing a parser and a factor class. Second, \emph{heuristics are problem specific}. For example, while LCV had no effect on the Sudoku puzzles, using MRV increased the search on Kakuro puzzles. So be careful when making assumptions about the ``ladder'' of heuristics across games. Third, \emph{we can combine learning and search in a way that keeps guarantees}. Even though the neural network by itself was incorrect on a large portion (70\%) of the extreme puzzles, using it as a value ordering was simply a way to speed up the search.
+
+Table~\ref{tab:concepts} maps each part of the system to the course material it exercises.
+
+\begin{table}[t]
+\caption{Course concepts exercised by LogicPuzzleX}
+\label{tab:concepts}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+System component & Course concept \\
+\midrule
+Puzzle $\to$ variables, factors; givens & Factor graphs, CSP, conditioning \\
+A cell's 20 peers; GNN messages & Markov blanket \\
+Search over partial assignments & Backtracking, depth-first search \\
+Forward checking, AC-3, hidden singles & Constraint propagation \\
+MRV, degree, LCV & Variable and value ordering \\
+CNF, DPLL, CDCL; uniqueness proof & Propositional logic, entailment \\
+Explain mode and smart hints & Inference rules \\
+Minesweeper agent & Weights $\to$ probabilities \\
+GNN, ridge model, k-NN digits & Learning from data \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Our work does have a few limitations. First, our solvers were all implemented in pure Python, so we cannot compare runtimes to other, more optimized solvers implemented in other languages, such as C. Second, for Sudoku, our experiments (E1--E3) rely on a single dataset of Sudoku puzzles which already contain ``ratings'' based on an automated Sudoku solver. For the remaining games (E6), our puzzles were sampled from our own puzzle generator, which may have generated puzzles that were easier for our propagators to solve. Third, our neural network was only trained to work on the standard $9\times9$ Sudoku puzzle, and we found that attempting to iteratively use our neural network on out-of-distribution data did not work. Fourth, our inference algorithm for Minesweeper, while exact, takes exponential time in the size of the frontier. Finally, generating Kakuro puzzles is quite slow for grid sizes above $7\times7$.
+
+\section{Conclusion and Future Work}
+We presented a unified approach to logic puzzle solving, explaining, generating, and grading in a single factor graph-based engine. LogicPuzzleX can thus be used for six different types of logic games and provides explanations at each step of the solution process. We built on the classical algorithm ladder, starting from backtracking search, then adding forward checking, most-constrained-variable heuristics, arc consistency, global reasoning, SAT solving, and clause learning. Then, we extended the approach with a learned value ordering and a learned difficulty model. Finally, we extended the approach with exact probabilistic inference, all without losing correctness.
+
+In future work, we can first use partially filled grids to train the neural network. Second, we can train it on other types of logic games. Third, we can extend the global reasoning capabilities with, for example, matching-based filtering of AllDifferent constraints~\cite{regin}. Fourth, we can extend the probabilistic inference for Minesweeper to approximate inference, to handle large frontiers more effectively. Finally, we can perform a user study to evaluate our difficulty model, comparing it with actual solving times of human players.
+
+\section*{Team Contributions and Acknowledgment}
+\noindent\textbf{Rayed Riasat Rabbi:} plan, puzzle modeling, propagation, generator, game interface, the five new game engines, neural solver integration, API. \textbf{Md Shihabul Alam Shihab:} CSP engine and search, CDCL and the generic CNF, hint engine, GNN and difficulty pipelines, Kaggle runs. \textbf{Rifat Imtiaze Ruddro:} logic track, explanations, experiment figures, Minesweeper agent, datasets, tests. \textbf{Sayma Akhter Snigdha:} web app, Arcade, Neural and Minesweeper tabs, demo video, README. We thank our course instructor, Dr.\ Mohammad Shifat-E-Rabbi, for guidance. \textbf{Use of AI tools:} Claude Code with Claude Opus 5.5 (Anthropic)~\cite{claude} assisted with planning, code, experiment scripts and drafting this report; the team reviewed, tested and ran every part, and every number here comes from our own logged runs. Code and data: \url{https://github.com/rayedriasat/logic-puzzle-x}.
+
+\begin{thebibliography}{30}
+\scriptsize
+\bibitem{aima} S. Russell and P. Norvig, \emph{Artificial Intelligence: A Modern Approach}, 4th ed. Hoboken, NJ, USA: Pearson, 2020.
+\bibitem{yato} T. Yato and T. Seta, ``Complexity and completeness of finding another solution and its application to puzzles,'' \emph{IEICE Trans. Fundamentals}, vol. E86-A, no. 5, pp. 1052--1060, 2003.
+\bibitem{ueda} N. Ueda and T. Nagao, ``NP-completeness results for NONOGRAM via parsimonious reductions,'' Dept. Comput. Sci., Tokyo Inst. Technol., Tech. Rep. TR96-0008, 1996.
+\bibitem{simonis} H. Simonis, ``Sudoku as a constraint problem,'' in \emph{Proc. CP Workshop on Modeling and Reformulating Constraint Satisfaction Problems}, 2005, pp. 13--27.
+\bibitem{norvig} P. Norvig, ``Solving every Sudoku puzzle,'' essay. [Online]. Available: \url{https://norvig.com/sudoku.html}
+\bibitem{haralick} R. M. Haralick and G. L. Elliott, ``Increasing tree search efficiency for constraint satisfaction problems,'' \emph{Artif. Intell.}, vol. 14, no. 3, pp. 263--313, 1980.
+\bibitem{mackworth} A. K. Mackworth, ``Consistency in networks of relations,'' \emph{Artif. Intell.}, vol. 8, no. 1, pp. 99--118, 1977.
+\bibitem{regin} J.-C. Régin, ``A filtering algorithm for constraints of difference in CSPs,'' in \emph{Proc. AAAI}, 1994, pp. 362--367.
+\bibitem{dpll} M. Davis, G. Logemann, and D. Loveland, ``A machine program for theorem-proving,'' \emph{Commun. ACM}, vol. 5, no. 7, pp. 394--397, 1962.
+\bibitem{lynce} I. Lynce and J. Ouaknine, ``Sudoku as a SAT problem,'' in \emph{Proc. Int. Symp. Artificial Intelligence and Mathematics (ISAIM)}, 2006.
+\bibitem{grasp} J. P. Marques-Silva and K. A. Sakallah, ``GRASP: A search algorithm for propositional satisfiability,'' \emph{IEEE Trans. Comput.}, vol. 48, no. 5, pp. 506--521, 1999.
+\bibitem{chaff} M. W. Moskewicz, C. F. Madigan, Y. Zhao, L. Zhang, and S. Malik, ``Chaff: Engineering an efficient SAT solver,'' in \emph{Proc. 38th Design Automation Conf. (DAC)}, 2001, pp. 530--535.
+\bibitem{luby} M. Luby, A. Sinclair, and D. Zuckerman, ``Optimal speedup of Las Vegas algorithms,'' \emph{Inf. Process. Lett.}, vol. 47, no. 4, pp. 173--180, 1993.
+\bibitem{palm} R. B. Palm, U. Paquet, and O. Winther, ``Recurrent relational networks,'' in \emph{Advances in Neural Information Processing Systems 31 (NeurIPS)}, 2018.
+\bibitem{gilmer} J. Gilmer, S. S. Schoenholz, P. F. Riley, O. Vinyals, and G. E. Dahl, ``Neural message passing for quantum chemistry,'' in \emph{Proc. 34th Int. Conf. Machine Learning (ICML)}, 2017, pp. 1263--1272.
+\bibitem{layernorm} J. L. Ba, J. R. Kiros, and G. E. Hinton, ``Layer normalization,'' arXiv:1607.06450, 2016.
+\bibitem{adamw} I. Loshchilov and F. Hutter, ``Decoupled weight decay regularization,'' in \emph{Proc. Int. Conf. Learning Representations (ICLR)}, 2019.
+\bibitem{pytorch} A. Paszke \emph{et al.}, ``PyTorch: An imperative style, high-performance deep learning library,'' in \emph{Advances in Neural Information Processing Systems 32 (NeurIPS)}, 2019.
+\bibitem{numpy} C. R. Harris \emph{et al.}, ``Array programming with NumPy,'' \emph{Nature}, vol. 585, pp. 357--362, 2020.
+\bibitem{pelanek} R. Pelánek, ``Difficulty rating of Sudoku puzzles: An overview and evaluation,'' arXiv:1403.7373, 2014.
+\bibitem{kaye} R. Kaye, ``Minesweeper is NP-complete,'' \emph{Math. Intelligencer}, vol. 22, no. 2, pp. 9--15, 2000.
+\bibitem{studholme} C. Studholme, ``Minesweeper as a constraint satisfaction problem,'' Univ. of Toronto, project report, 2000.
+\bibitem{ridge} A. E. Hoerl and R. W. Kennard, ``Ridge regression: Biased estimation for nonorthogonal problems,'' \emph{Technometrics}, vol. 12, no. 1, pp. 55--67, 1970.
+\bibitem{otsu} N. Otsu, ``A threshold selection method from gray-level histograms,'' \emph{IEEE Trans. Syst., Man, Cybern.}, vol. 9, no. 1, pp. 62--66, 1979.
+\bibitem{knn} T. Cover and P. Hart, ``Nearest neighbor pattern classification,'' \emph{IEEE Trans. Inf. Theory}, vol. 13, no. 1, pp. 21--27, 1967.
+\bibitem{radcliffe} D. Radcliffe, ``3 million Sudoku puzzles with ratings,'' Kaggle dataset, CC0-1.0. [Online]. Available: \url{https://www.kaggle.com/datasets/radcliffe/3-million-sudoku-puzzles-with-ratings}
+\bibitem{fastapi} S. Ramírez, FastAPI. [Online]. Available: \url{https://fastapi.tiangolo.com}
+\bibitem{pyodide} Pyodide contributors, Pyodide: Python with the scientific stack, compiled to WebAssembly. [Online]. Available: \url{https://pyodide.org}
+\bibitem{notes} CSE 440: Artificial Intelligence, course notes, Vols. 1--4, North South University, 2026.
+\bibitem{claude} Anthropic, Claude Code (model: Claude Opus 5.5), AI coding assistant, used Oct.--Dec. 2026. [Online]. Available: \url{https://www.anthropic.com/claude-code}
+\end{thebibliography}
+\end{document}
