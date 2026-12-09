@@ -77,6 +77,9 @@
     .final { text-align: center; border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(2rem, 5vw, 3rem) 1.25rem;
       background: radial-gradient(40rem 20rem at 50% 0%, var(--glow-a), transparent 70%), var(--panel); }
     .final p { color: var(--muted); margin: .5rem auto 1.5rem; max-width: 36rem; }
+    a.card.deliv { display: block; color: var(--text); text-decoration: none; transition: border-color .15s, transform .15s; }
+    a.card.deliv:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    a.card.deliv code { display: block; margin-top: .6rem; font-family: var(--font-mono); font-size: .8rem; color: var(--violet); overflow-wrap: anywhere; }
     .team { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
     .team .card p { font-size: .9rem; }
     footer.lp-foot { color: var(--muted); font-size: .85rem; text-align: center; margin-top: 3rem; }
@@ -94,6 +97,7 @@
       <span class="spacer"></span>
       <a href="#how">How it works</a>
       <a href="#results">Results</a>
+      <a href="#deliverables">Deliverables</a>
       <a href="https://github.com/rayedriasat/logic-puzzle-x" target="_blank" rel="noopener">GitHub</a>
       <button class="ghost" id="theme" aria-label="Toggle theme">◐</button>
       <a class="cta" href="app.html">Open the app →</a>
@@ -175,6 +179,19 @@
       </figure>
     </section>
 
+    <section class="block" id="deliverables">
+      <h2>Course deliverables</h2>
+      <p class="sub">Everything the CSE 440 course manual asks for, in the <a href="https://github.com/rayedriasat/logic-puzzle-x/tree/main/others" target="_blank" rel="noopener"><code>others/</code></a> folder of the repository.</p>
+      <div class="grid">
+        <a class="card deliv" href="https://github.com/rayedriasat/logic-puzzle-x/blob/main/others/Group_2_Final_report.pdf" target="_blank" rel="noopener"><span class="icon">📄</span><h3>Final report</h3><p>8 pages, IEEE double column</p><code>others/Group_2_Final_report.pdf</code></a>
+        <a class="card deliv" href="https://github.com/rayedriasat/logic-puzzle-x/blob/main/others/final_presentation.pptx" target="_blank" rel="noopener"><span class="icon">📊</span><h3>Final presentation</h3><p>10 slides for the 6-minute talk</p><code>others/final_presentation.pptx</code></a>
+        <a class="card deliv" href="https://github.com/rayedriasat/logic-puzzle-x/blob/main/others/demo_video.mp4" target="_blank" rel="noopener"><span class="icon">🎬</span><h3>One-minute demo</h3><p>Screen capture of the app in use</p><code>others/demo_video.mp4</code></a>
+        <a class="card deliv" href="https://github.com/rayedriasat/logic-puzzle-x/blob/main/others/update_report.pdf" target="_blank" rel="noopener"><span class="icon">📝</span><h3>Update report</h3><p>2 pages, IEEE double column</p><code>others/update_report.pdf</code></a>
+        <a class="card deliv" href="https://github.com/rayedriasat/logic-puzzle-x/blob/main/others/update_presentation.pptx" target="_blank" rel="noopener"><span class="icon">🗂️</span><h3>Update presentation</h3><p>Slides for the project update</p><code>others/update_presentation.pptx</code></a>
+        <a class="card deliv" href="https://github.com/rayedriasat/logic-puzzle-x/tree/main/others/src" target="_blank" rel="noopener"><span class="icon">🧾</span><h3>Report sources</h3><p>LaTeX sources and the app screenshots they use</p><code>others/src/</code></a>
+      </div>
+    </section>
+
     <section class="block">
       <div class="final">
         <h2>Ready to watch it think?</h2>
@@ -187,15 +204,15 @@
       <h2>Team</h2>
       <p class="sub">CSE 440, Section 1, Group 2</p>
       <div class="team">
-        <div class="card"><h3>Md Shihabul Alam Shihab</h3><p>CSP engine and search</p></div>
-        <div class="card"><h3>Rayed Riasat Rabbi</h3><p>Puzzle modeling, propagation, generator</p></div>
-        <div class="card"><h3>Rifat Imtiaze Ruddro</h3><p>Logic track, explanations, experiments</p></div>
-        <div class="card"><h3>Sayma Akhter Snigdha</h3><p>Web app, demo video, integration</p></div>
+        <div class="card"><h3>Rayed Riasat Rabbi</h3><p>Plan, game engines, generator, API</p></div>
+        <div class="card"><h3>Md Shihabul Alam Shihab</h3><p>Search, CDCL, neural network, difficulty</p></div>
+        <div class="card"><h3>Rifat Imtiaze Ruddro</h3><p>Logic track, Minesweeper, experiments, tests</p></div>
+        <div class="card"><h3>Sayma Akhter Snigdha</h3><p>Web app, Arcade, demo video</p></div>
       </div>
     </section>
 
     <footer class="lp-foot">
-      <a href="https://github.com/rayedriasat/logic-puzzle-x" target="_blank" rel="noopener">Source code and report on GitHub</a>
+      <a href="https://github.com/rayedriasat/logic-puzzle-x" target="_blank" rel="noopener">Source code on GitHub</a> · <a href="https://github.com/rayedriasat/logic-puzzle-x/blob/main/others/Group_2_Final_report.pdf" target="_blank" rel="noopener">Final report (PDF)</a>
     </footer>
   </div>
 

@@ -21,11 +21,24 @@ An AI playground that solves **Sudoku, Kakuro, KenKen, Futoshiki, Nonograms and 
 
 **[▶ Watch the demo](https://rayedriasat.github.io/logic-puzzle-x/)** · **[🧩 Open the app](https://rayedriasat.github.io/logic-puzzle-x/app.html)**
 
-**Deliverables:** [Final report (PDF)](others/Group_2_Final_report.pdf) · [Final slides (PPTX)](others/final_presentation.pptx) · [One-minute demo (MP4)](others/demo_video.mp4) · [Update report](others/update_report.pdf) · [Update slides](others/update_presentation.pptx)
+**[📄 Final report](others/Group_2_Final_report.pdf)** · **[📊 Final slides](others/final_presentation.pptx)** · **[🎬 One-minute demo](others/demo_video.mp4)**
 
 </div>
 
 > **Status: both phases are complete.** Phase 1 built the Sudoku track; Phase 2 added five more games, clause learning, a neuro-symbolic solver, a difficulty model, a Minesweeper agent, smart hints and the Arcade. The roadmap is in [plan.md](plan.md) (§12–§19 for Phase 2).
+
+## Course deliverables
+
+All in [`others/`](others/), as the CSE 440 course manual requires ([checklist](others/README.md)).
+
+| Deliverable | File |
+|---|---|
+| Final report (8 pages, IEEE double column) | [`others/Group_2_Final_report.pdf`](others/Group_2_Final_report.pdf) |
+| Final presentation | [`others/final_presentation.pptx`](others/final_presentation.pptx) |
+| One-minute demo video | [`others/demo_video.mp4`](others/demo_video.mp4) |
+| Update report (2 pages, IEEE double column) | [`others/update_report.pdf`](others/update_report.pdf) |
+| Update presentation | [`others/update_presentation.pptx`](others/update_presentation.pptx) |
+| Report sources (LaTeX) and app screenshots | [`others/src/`](others/src/) |
 
 ## Highlights
 
@@ -288,8 +301,13 @@ Organized as the course manual requires:
 ├── data/              # datasets, sample puzzles per game, trained models, results (see data/README.md)
 ├── support/           # all other code: CSP engine, SAT, AI modules, web UI, tests
 │   └── games/         # one module per game, on the shared engine
-└── others/            # final and update reports (PDF), presentations (PPTX), one-minute demo video
-    └── src/           # report LaTeX sources and the app screenshots they use
+└── others/            # course deliverables (see "Course deliverables" above)
+    ├── Group_2_Final_report.pdf
+    ├── final_presentation.pptx
+    ├── demo_video.mp4
+    ├── update_report.pdf
+    ├── update_presentation.pptx
+    └── src/           # report LaTeX sources, app screenshots, website launch video
 ```
 
 ## Code tour
