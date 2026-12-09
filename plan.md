@@ -307,7 +307,7 @@ logic-puzzle-x/
     ├── update_presentation.pptx
     ├── update_report.pdf
     ├── final_presentation.pptx
-    ├── final_report.pdf
+    ├── Group_2_Final_report.pdf
     └── demo_video.mp4
 ```
 Rule of thumb: **every Python file stays under about 250 lines and opens with a 2–3 line docstring** saying what it does and which course concept it implements. That is what makes "every part of the code in 4 minutes" possible.

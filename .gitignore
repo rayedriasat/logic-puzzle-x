@@ -59,3 +59,12 @@ brag-output/
 
 # --- Static site build (python main.py site) ---
 /site/
+
+# --- Deliverable build tooling and outputs (final files live in others/) ---
+# Screenshot/video capture and deck builder scripts, their temp files, and LaTeX outputs in others/src/.
+others/src/build/
+others/src/*.pdf
+!others/src/workflow_overview.pdf
+
+# --- Misc scratch notes ---
+/file.txt

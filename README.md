@@ -2,6 +2,8 @@
 
 # LogicPuzzleX
 
+### A Unified Constraint Satisfaction Engine for Logic Puzzles, with Clause Learning, Neural Value Ordering and Probabilistic Inference
+
 **One constraint engine. Many puzzles. Watch it think.**
 
 An AI playground that solves **Sudoku, Kakuro, KenKen, Futoshiki, Nonograms and Zebra puzzles** with one constraint satisfaction engine, plays **Minesweeper** by probabilistic inference, and adds a **graph neural network** that guides the search. It shows its reasoning live in the browser.
@@ -15,9 +17,11 @@ An AI playground that solves **Sudoku, Kakuro, KenKen, Futoshiki, Nonograms and 
 
 ### 🌐 [Live website: rayedriasat.github.io/logic-puzzle-x](https://rayedriasat.github.io/logic-puzzle-x/)
 
-[![Watch the LogicPuzzleX demo on the website](others/demo_poster.jpg)](https://rayedriasat.github.io/logic-puzzle-x/)
+[![Watch the LogicPuzzleX demo on the website](others/src/launch_poster.jpg)](https://rayedriasat.github.io/logic-puzzle-x/)
 
 **[▶ Watch the demo](https://rayedriasat.github.io/logic-puzzle-x/)** · **[🧩 Open the app](https://rayedriasat.github.io/logic-puzzle-x/app.html)**
+
+**Deliverables:** [Final report (PDF)](others/Group_2_Final_report.pdf) · [Final slides (PPTX)](others/final_presentation.pptx) · [One-minute demo (MP4)](others/demo_video.mp4) · [Update report](others/update_report.pdf) · [Update slides](others/update_presentation.pptx)
 
 </div>
 
@@ -39,6 +43,17 @@ An AI playground that solves **Sudoku, Kakuro, KenKen, Futoshiki, Nonograms and 
 | Generator and editor | Unique puzzles for every game, graded easy → extreme; type your own puzzle and the editor counts its solutions |
 | Logic track | Sudoku → CNF, DPLL, uniqueness by entailment (KB ∪ {¬s} unsatisfiable ⇒ KB ⊨ s) |
 | Benchmarks | Ten reproducible experiments (E1–E10); heavy runs on Kaggle |
+
+## Screenshots
+
+Real screenshots of the running app (`python main.py`).
+
+| | | |
+|---|---|---|
+| ![Kakuro replay with the search tree](others/src/screens/c_07_kakuro_watch.png) | ![KenKen smart hint](others/src/screens/c_08_kenken_hint.png) | ![Futoshiki race](others/src/screens/c_11_futoshiki_race.png) |
+| Kakuro: forward checking replay, the search tree marks 1,096 dead ends | KenKen: a smart hint names the forced cell and the cage that forces it | Futoshiki: four solvers race at one event rate |
+| ![GNN confidence heat map](others/src/screens/c_13_neural.png) | ![Minesweeper probabilities](others/src/screens/c_14_mines_probs.png) | ![Sudoku replay](others/src/screens/c_03_watch_mac.png) |
+| Neural: the network's confidence and MAC vs Neural MAC | Minesweeper: exact mine probabilities | Watch it think: MAC on the "world's hardest" Sudoku |
 
 ## How it works
 
@@ -273,7 +288,8 @@ Organized as the course manual requires:
 ├── data/              # datasets, sample puzzles per game, trained models, results (see data/README.md)
 ├── support/           # all other code: CSP engine, SAT, AI modules, web UI, tests
 │   └── games/         # one module per game, on the shared engine
-└── others/            # reports (PDF), presentations (PPTX), demo video
+└── others/            # final and update reports (PDF), presentations (PPTX), one-minute demo video
+    └── src/           # report LaTeX sources and the app screenshots they use
 ```
 
 ## Code tour
@@ -305,14 +321,14 @@ This table is the route for our 4-minute code walkthrough.
 
 | Name | Student ID | Phase 1 | Phase 2 |
 |---|---|---|---|
+| Rayed Riasat Rabbi | 2311649042 | Puzzle modeling, propagation, generator | Plan, game interface, the five new game engines, neural solver integration, API and Arcade integration |
 | Md Shihabul Alam Shihab | 2233115642 | CSP engine and search | CDCL and the generic CNF, hint engine, GNN and difficulty pipelines, Kaggle runs |
-| Rayed Riasat Rabbi  | 2311649042 | Puzzle modeling, propagation, generator | Plan, game interface, the five new game engines, neural solver integration, API and Arcade integration |
 | Rifat Imtiaze Ruddro | 2311474642 | Logic track, explanations, experiments | Tests, Minesweeper agent, datasets, experiment figures, docs |
 | Sayma Akhter Snigdha | 1620838042 | Web app, demo video, integration | Arcade, Neural and Minesweeper tabs, UI polish, README |
 
 ## References
 
-Full list in our final report. Key sources: Russell & Norvig, *AIMA* (Ch. 6–7); Mackworth (1977) on AC-3; Haralick & Elliott (1980) on forward checking; Davis, Logemann & Loveland (1962) on DPLL; Simonis (2005) and Lynce & Ouaknine (2006) on Sudoku as CSP and SAT; the CSE 440 course notes.
+Full list (30 references) in our [final report](others/Group_2_Final_report.pdf). Key sources: Russell & Norvig, *AIMA* (Ch. 6–7); Mackworth (1977) on AC-3; Haralick & Elliott (1980) on forward checking; Davis, Logemann & Loveland (1962) on DPLL; Simonis (2005) and Lynce & Ouaknine (2006) on Sudoku as CSP and SAT; the CSE 440 course notes.
 
 ## Acknowledgements
 
